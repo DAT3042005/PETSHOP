@@ -59,7 +59,7 @@ $base = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
             <?php endif; ?>
         <?php endif; ?>
         <div class="demo-box">
-            <b>Tài khoản mẫu</b><br>Quản trị: admin@petshop.vn / admin123<br>Khách hàng: khach@petshop.vn / 123456
+            Xem tài khoản đăng nhập mẫu trong file <b>README.md</b>.
         </div>
     </form>
 </div>

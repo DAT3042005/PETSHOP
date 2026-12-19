@@ -77,9 +77,7 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 
 1. Bấm **Thêm vào giỏ** (hoặc **Mua ngay**) ở sản phẩm.
 2. Vào **Giỏ hàng** để đổi số lượng, xoá sản phẩm hoặc nhập **mã giảm giá**.
-3. Bấm **Thanh toán**, điền thông tin người nhận và chọn phương thức thanh toán:
-   - Thanh toán khi nhận hàng (COD)
-   - Chuyển khoản ngân hàng
+3. Bấm **Thanh toán**, điền thông tin người nhận. Đơn hàng được **thanh toán khi nhận hàng (COD)**.
 4. Bấm **Đặt hàng**. Trang xác nhận sẽ hiện mã đơn (dạng `PP...`).
 
 **Mã giảm giá có sẵn để thử:**
@@ -128,6 +126,7 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 - **Địa chỉ gốc:** `http://localhost/PETSHOP/api`
 - **Danh sách toàn bộ endpoint:** `GET /api/`
 - **Tài liệu và thử API ngay trên trình duyệt:** http://localhost/PETSHOP/api-docs.php
+- **Hướng dẫn chạy API bằng terminal (curl) từng bước:** xem file [HUONG-DAN-API.md](HUONG-DAN-API.md)
 
 ### Quy ước
 - Dữ liệu gửi lên dạng **JSON** (`Content-Type: application/json`).

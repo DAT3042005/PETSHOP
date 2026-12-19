@@ -16,12 +16,6 @@ include __DIR__ . '/includes/header.php';
         <div class="form-group"><label>Email</label><input type="email" name="email" class="form-control" required autofocus></div>
         <div class="form-group"><label>Mật khẩu</label><input type="password" name="password" class="form-control" required></div>
         <button class="btn btn-block">Đăng nhập</button>
-        <p class="text-center mt-2 mb-0">Chưa có tài khoản? <a class="text-pink" href="<?= url('register.php' . ($next ? '?next=' . urlencode($next) : '')) ?>"><b>Đăng ký ngay</b></a></p>
-        <div class="demo-box">
-            <b>Tài khoản dùng thử</b><br>
-            Quản trị: admin@petshop.vn / admin123<br>
-            Khách hàng: khach@petshop.vn / 123456
-        </div>
-    </form>
+        <p class="text-center mt-2 mb-0">Chưa có tài khoản? <a class="text-pink" href="<?= url('register.php' . ($next ? '?next=' . urlencode($next) : '')) ?>"><b>Đăng ký ngay</b></a></p>    </form>
 </div>
 <?php include __DIR__ . '/includes/footer.php'; ?>

@@ -221,7 +221,7 @@ $r->post('/orders', function () {
     $d = [
         'name' => (string)in('customer_name', ''), 'phone' => (string)in('phone', ''), 'email' => (string)in('email', ''),
         'address' => (string)in('address', ''), 'note' => mb_substr((string)in('note', ''), 0, 500),
-        'payment' => in_array(in('payment_method'), ['cod', 'bank'], true) ? in('payment_method') : 'cod',
+        'payment' => 'cod', // Chỉ hỗ trợ thanh toán khi nhận hàng
     ];
     validate([
         'customer_name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên người nhận.' : null,
@@ -272,7 +272,7 @@ $r->post('/orders', function () {
     $o = api_my_order($code);
     json_out(['success' => true, 'message' => 'Đặt hàng thành công!', 'data' => order_json($o, api_order_items($orderId)),
         'redirect' => url('order-success.php?code=' . $code)], 201);
-}, 'Đặt hàng từ giỏ: {customer_name, phone, email?, address, note?, payment_method: cod|bank}', 'user');
+}, 'Đặt hàng từ giỏ: {customer_name, phone, email?, address, note?} (thanh toán khi nhận hàng - COD)', 'user');
 
 $r->post('/orders/{code}/cancel', function ($a) {
     $o = api_my_order($a['code']);

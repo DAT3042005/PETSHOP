@@ -30,10 +30,7 @@ include __DIR__ . '/includes/header.php';
         <div class="card">
             <div class="card-title"><?= icon('shield') ?> Phương thức thanh toán</div>
             <label class="pay-option"><input type="radio" name="payment_method" value="cod" checked>
-                <div><strong>Thanh toán khi nhận hàng (COD)</strong><div class="muted" style="font-size:14px">Kiểm tra hàng rồi thanh toán cho nhân viên giao hàng.</div></div></label>
-            <label class="pay-option"><input type="radio" name="payment_method" value="bank">
-                <div><strong>Chuyển khoản ngân hàng</strong><div class="muted" style="font-size:14px"><?= e(BANK_INFO) ?>. Nội dung: mã đơn hàng.</div></div></label>
-        </div>
+                <div><strong>Thanh toán khi nhận hàng (COD)</strong><div class="muted" style="font-size:14px">Kiểm tra hàng rồi thanh toán cho nhân viên giao hàng.</div></div></label>        </div>
     </div>
     <aside class="card" id="checkout-summary"><div class="loading">Đang tải...</div></aside>
 </form>

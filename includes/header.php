@@ -50,7 +50,6 @@ $curPage = basename($_SERVER['SCRIPT_NAME']);
                         <?php endif; ?>
                         <a href="<?= url('account.php') ?>"><?= icon('user', 16) ?> Tài khoản của tôi</a>
                         <a href="<?= url('orders.php') ?>"><?= icon('box', 16) ?> Đơn hàng của tôi</a>
-                        <a href="<?= url('wishlist.php') ?>"><?= icon('heart', 16) ?> Sản phẩm yêu thích</a>
                         <a href="<?= url('logout.php') ?>" data-logout><?= icon('logout', 16) ?> Đăng xuất</a>
                     </div>
                 </div>
