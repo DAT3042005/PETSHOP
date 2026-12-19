@@ -5,7 +5,7 @@ require_once __DIR__ . '/lib.php';
 function build_router(): Router
 {
     $r = new Router();
-    $r->get('/', fn() => ok(['name' => SITE_NAME . ' REST API', 'version' => '1.0', 'docs' => url('api-docs.php'), 'endpoints' => $GLOBALS['__router']->routes()]),
+    $r->get('/', fn() => ok(['name' => SITE_NAME . ' REST API', 'version' => '1.0', 'docs' => url('tai_lieu_api.php'), 'endpoints' => $GLOBALS['__router']->routes()]),
         'Thông tin API + danh sách endpoint');
     require __DIR__ . '/routes/catalog.php';
     require __DIR__ . '/routes/customer.php';

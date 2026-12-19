@@ -21,7 +21,7 @@ $r->post('/auth/login', function () {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$u['id'];
     $next = (string)in('next', '');
-    ok(user_json($u), 'Xin chào ' . $u['name'] . '!', 200, ['redirect' => safe_next($next, $u['role'] === 'admin' ? 'admin/' : 'index.php')]);
+    ok(user_json($u), 'Xin chào ' . $u['name'] . '!', 200, ['redirect' => safe_next($next, in_array($u['role'], ['admin', 'staff'], true) ? 'quan_tri/' : 'index.php')]);
 }, 'Đăng nhập: {email, password, next?}');
 
 $r->post('/auth/register', function () {
@@ -271,7 +271,7 @@ $r->post('/orders', function () {
     cart_clear();
     $o = api_my_order($code);
     json_out(['success' => true, 'message' => 'Đặt hàng thành công!', 'data' => order_json($o, api_order_items($orderId)),
-        'redirect' => url('order-success.php?code=' . $code)], 201);
+        'redirect' => url('dat_hang_thanh_cong.php?code=' . $code)], 201);
 }, 'Đặt hàng từ giỏ: {customer_name, phone, email?, address, note?} (thanh toán khi nhận hàng - COD)', 'user');
 
 $r->post('/orders/{code}/cancel', function ($a) {
@@ -292,5 +292,5 @@ $r->post('/orders/{code}/reorder', function ($a) {
         if ($q > 0) { cart_set((int)$it['product_id'], $q); $added++; }
     }
     if (!$added) fail('Các sản phẩm trong đơn hiện đã hết hàng.', 409);
-    ok(cart_json(), 'Đã thêm ' . $added . ' sản phẩm vào giỏ hàng.', 200, ['redirect' => url('cart.php')]);
+    ok(cart_json(), 'Đã thêm ' . $added . ' sản phẩm vào giỏ hàng.', 200, ['redirect' => url('gio_hang.php')]);
 }, 'Mua lại: thêm toàn bộ sản phẩm của đơn vào giỏ', 'user');

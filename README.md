@@ -23,19 +23,19 @@ Toàn bộ dữ liệu được trao đổi qua **REST API** (66 endpoint): các
 2. **Khởi động** Apache và MySQL trong XAMPP Control Panel.
 3. **Tạo cơ sở dữ liệu:** mở trình duyệt, vào
    ```
-   http://localhost/PETSHOP/setup.php
+   http://localhost/PETSHOP/cai_dat.php
    ```
    rồi bấm nút xác nhận. Trang này sẽ tạo database `pinkpaw_petshop` cùng dữ liệu mẫu (36 sản phẩm, danh mục, thương hiệu, tài khoản, đơn hàng mẫu).
 
-   > Cách khác: vào phpMyAdmin → tab **Import** → chọn file `database/petshop.sql`.
+   > Cách khác: vào phpMyAdmin → tab **Import** → chọn file `co_so_du_lieu/petshop.sql`.
 
 4. **Mở website:**
    - Trang khách hàng: http://localhost/PETSHOP/
-   - Trang quản trị: http://localhost/PETSHOP/admin/
-   - Tài liệu API: http://localhost/PETSHOP/api-docs.php
+   - Trang quản trị: http://localhost/PETSHOP/quan_tri/
+   - Tài liệu API: http://localhost/PETSHOP/tai_lieu_api.php
 
 ### Cấu hình (nếu cần)
-Sửa file `config/config.php` khi MySQL của bạn không dùng mặc định:
+Sửa file `cau_hinh/cau_hinh.php` khi MySQL của bạn không dùng mặc định:
 
 | Hằng số | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -48,7 +48,7 @@ Sửa file `config/config.php` khi MySQL của bạn không dùng mặc định:
 
 Có thể đặt thư mục với tên khác `PETSHOP`, website tự nhận đường dẫn.
 
-> ⚠️ Chạy lại `setup.php` sẽ **xoá và tạo lại** toàn bộ dữ liệu trong database `pinkpaw_petshop`. Chỉ làm khi muốn đưa dữ liệu về trạng thái ban đầu.
+> ⚠️ Chạy lại `cai_dat.php` sẽ **xoá và tạo lại** toàn bộ dữ liệu trong database `pinkpaw_petshop`. Chỉ làm khi muốn đưa dữ liệu về trạng thái ban đầu.
 
 ---
 
@@ -57,6 +57,7 @@ Có thể đặt thư mục với tên khác `PETSHOP`, website tự nhận đư
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
 | Quản trị viên | `admin@petshop.vn` | `admin123` |
+| Nhân viên | `nhanvien@petshop.vn` | `123456` |
 | Khách hàng | `khach@petshop.vn` | `123456` |
 | Khách hàng | `khang@petshop.vn` | `123456` |
 
@@ -68,7 +69,7 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 
 ### Xem và tìm sản phẩm
 - **Trang chủ:** sản phẩm nổi bật, đang giảm giá, bán chạy, danh mục cho chó và cho mèo.
-- **Cửa hàng** (`products.php`): lọc theo **chó / mèo**, danh mục, thương hiệu, khoảng giá, hàng đang giảm giá; sắp xếp theo mới nhất, giá, bán chạy.
+- **Cửa hàng** (`san_pham.php`): lọc theo **chó / mèo**, danh mục, thương hiệu, khoảng giá, hàng đang giảm giá; sắp xếp theo mới nhất, giá, bán chạy.
 - **Ô tìm kiếm** ở đầu trang: tìm theo tên sản phẩm.
 - **Trang chi tiết sản phẩm:** ảnh, giá, mô tả, đánh giá và sản phẩm liên quan.
 
@@ -97,9 +98,12 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 
 ---
 
-## 4. Hướng dẫn cho quản trị viên
+## 4. Hướng dẫn cho quản trị viên và nhân viên
 
-Đăng nhập bằng tài khoản admin rồi vào http://localhost/PETSHOP/admin/
+Đăng nhập bằng tài khoản quản trị viên hoặc nhân viên rồi vào http://localhost/PETSHOP/quan_tri/
+
+- **Quản trị viên** dùng được tất cả các mục bên dưới.
+- **Nhân viên** dùng được mọi mục **trừ** Khách hàng, Nhân viên và Mã giảm giá (các mục này không hiện trong menu của nhân viên).
 
 | Mục | Chức năng |
 |---|---|
@@ -108,10 +112,11 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 | **Danh mục** | Thêm / sửa / xoá (không xoá được danh mục còn sản phẩm) |
 | **Thương hiệu** | Thêm / sửa / xoá |
 | **Đơn hàng** | Lọc theo trạng thái, ngày, từ khoá; xem chi tiết; cập nhật trạng thái đơn và thanh toán |
-| **Khách hàng** | Xem danh sách, lịch sử mua hàng, khoá / mở khoá tài khoản, cấp quyền |
+| **Khách hàng** | Xem danh sách, lịch sử mua hàng, khoá / mở khoá tài khoản, cấp quyền (khách hàng / nhân viên / quản trị) |
+| **Nhân viên** | Thêm / sửa / xoá tài khoản nhân viên, đặt lại mật khẩu, khoá / mở khoá |
 | **Mã giảm giá** | Tạo mã giảm theo % hoặc số tiền, giới hạn số lượt, đơn tối thiểu, ngày hết hạn |
 | **Đánh giá** | Ẩn / hiện hoặc xoá đánh giá của khách |
-| **Tin nhắn** | Đọc và xoá tin nhắn liên hệ |
+| **Liên hệ** | Đọc và xoá tin nhắn liên hệ |
 
 **Quy trình trạng thái đơn hàng:**
 `Chờ xác nhận` → `Đã xác nhận` → `Đang giao` → `Hoàn thành`
@@ -125,8 +130,8 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 
 - **Địa chỉ gốc:** `http://localhost/PETSHOP/api`
 - **Danh sách toàn bộ endpoint:** `GET /api/`
-- **Tài liệu và thử API ngay trên trình duyệt:** http://localhost/PETSHOP/api-docs.php
-- **Hướng dẫn chạy API bằng terminal (curl) từng bước:** xem file [HUONG-DAN-API.md](HUONG-DAN-API.md)
+- **Tài liệu và thử API ngay trên trình duyệt:** http://localhost/PETSHOP/tai_lieu_api.php
+- **Hướng dẫn chạy API bằng terminal (curl) từng bước:** xem file [HUONG_DAN_API.md](HUONG_DAN_API.md)
 
 ### Quy ước
 - Dữ liệu gửi lên dạng **JSON** (`Content-Type: application/json`).
@@ -186,22 +191,24 @@ Với Postman: bật lưu cookie và chọn Body → **raw → JSON**.
 
 ```
 PETSHOP/
-├── index.php, products.php, product.php, cart.php, checkout.php, ...   Trang khách hàng
-├── admin/                 Trang quản trị
+├── index.php, san_pham.php, chi_tiet_san_pham.php, gio_hang.php, thanh_toan.php, ...   Trang khách hàng
+├── quan_tri/                   Trang quản trị
 ├── api/
-│   ├── index.php          Điểm vào của API (mọi request /api/* đi qua đây)
-│   ├── lib.php            Router, hàm trả JSON, kiểm tra dữ liệu, xác thực
-│   ├── routes.php         Đăng ký các route
-│   └── routes/            catalog.php (sản phẩm), customer.php (khách), admin.php (quản trị)
-├── assets/
-│   ├── css/style.css      Giao diện
-│   └── js/main.js         Hàm gọi API dùng chung + js/pages/ cho từng trang
-├── includes/              Khởi tạo, hàm dùng chung, header/footer
-├── config/config.php      Cấu hình database và cửa hàng
-├── database/petshop.sql   Cấu trúc và dữ liệu mẫu
-├── uploads/products/      Ảnh sản phẩm
-├── setup.php              Tạo / khôi phục database
-└── api-docs.php           Trang tài liệu API
+│   ├── index.php               Điểm vào của API (mọi request /api/* đi qua đây)
+│   ├── lib.php                 Router, hàm trả JSON, kiểm tra dữ liệu, xác thực
+│   ├── routes.php              Đăng ký các route
+│   └── routes/                 catalog.php (sản phẩm), customer.php (khách), admin.php (quản trị)
+├── tai_nguyen/
+│   ├── css/style.css           Giao diện
+│   ├── hinh_anh/               Logo, ảnh mặc định
+│   ├── du_lieu/                Danh sách tỉnh/thành, phường/xã (vn-address.json)
+│   └── js/main.js              Hàm gọi API dùng chung + js/trang/ cho từng trang
+├── thanh_phan/                 Khởi tạo, hàm dùng chung, đầu trang/chân trang
+├── cau_hinh/cau_hinh.php       Cấu hình database và cửa hàng
+├── co_so_du_lieu/petshop.sql   Cấu trúc và dữ liệu mẫu
+├── anh_tai_len/san_pham/       Ảnh sản phẩm
+├── cai_dat.php                 Tạo / khôi phục database
+└── tai_lieu_api.php            Trang tài liệu API
 ```
 
 ---
@@ -210,10 +217,10 @@ PETSHOP/
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Lỗi kết nối database | Kiểm tra MySQL đã chạy trong XAMPP chưa và thông tin trong `config/config.php` |
+| Lỗi kết nối database | Kiểm tra MySQL đã chạy trong XAMPP chưa và thông tin trong `cau_hinh/cau_hinh.php` |
 | Vào `/api/...` báo **404 Not Found** của Apache | Kiểm tra `mod_rewrite` đã bật và `AllowOverride All` cho thư mục `htdocs` trong `httpd.conf` |
-| Trang trống, không hiện sản phẩm | Chưa chạy `setup.php`, hoặc bấm `Ctrl + F5` để tải lại JavaScript mới |
-| Không tải được ảnh sản phẩm lên | Ảnh phải là JPG / PNG / WEBP / GIF và nhỏ hơn 5MB; thư mục `uploads/products/` cần có quyền ghi |
+| Trang trống, không hiện sản phẩm | Chưa chạy `cai_dat.php`, hoặc bấm `Ctrl + F5` để tải lại JavaScript mới |
+| Không tải được ảnh sản phẩm lên | Ảnh phải là JPG / PNG / WEBP / GIF và nhỏ hơn 5MB; thư mục `anh_tai_len/san_pham/` cần có quyền ghi |
 | Bấm "Thêm vào giỏ" bị chuyển sang trang đăng nhập | Đúng thiết kế: phải đăng nhập mới mua được hàng |
 
 ---

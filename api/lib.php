@@ -127,7 +127,15 @@ function auth_user(): array
 function auth_admin(): array
 {
     $u = auth_user();
-    if ($u['role'] !== 'admin') fail('Bạn không có quyền quản trị.', 403);
+    if ($u['role'] !== 'admin') fail('Chỉ quản trị viên mới có quyền thực hiện thao tác này.', 403);
+    return $u;
+}
+
+// Nhân viên hoặc quản trị viên (được vào trang quản trị)
+function auth_staff(): array
+{
+    $u = auth_user();
+    if (!in_array($u['role'], ['admin', 'staff'], true)) fail('Bạn không có quyền truy cập trang quản trị.', 403);
     return $u;
 }
 
@@ -166,7 +174,7 @@ function product_json(array $p, bool $full = false): array
         'sold' => (int)$p['sold'],
         'image' => $p['image'],
         'image_url' => img_url($p['image']),
-        'url' => url('product.php?slug=' . urlencode($p['slug'])),
+        'url' => url('chi_tiet_san_pham.php?slug=' . urlencode($p['slug'])),
         'short_desc' => $p['short_desc'],
         'is_featured' => (bool)$p['is_featured'],
         'status' => (bool)$p['status'],

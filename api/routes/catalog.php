@@ -167,6 +167,8 @@ $r->post('/contacts', function () {
         'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : null,
         'message' => mb_strlen($d['message']) < 10 ? 'Nội dung tối thiểu 10 ký tự.' : null,
     ]);
-    db()->prepare('INSERT INTO contacts (name, email, phone, message) VALUES (?, ?, ?, ?)')->execute([$d['name'], $d['email'], $d['phone'] ?: null, mb_substr($d['message'], 0, 2000)]);
+    // Nếu khách đã đăng nhập thì lưu lại người gửi (khách vãng lai: user_id = NULL)
+    $u = current_user();
+    db()->prepare('INSERT INTO contacts (user_id, name, email, phone, message) VALUES (?, ?, ?, ?, ?)')->execute([$u['id'] ?? null, $d['name'], $d['email'], $d['phone'] ?: null, mb_substr($d['message'], 0, 2000)]);
     created(['id' => (int)db()->lastInsertId()], 'Cảm ơn bạn! Chúng tôi sẽ phản hồi trong vòng 24 giờ.');
 }, 'Gửi liên hệ / góp ý');

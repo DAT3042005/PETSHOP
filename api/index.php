@@ -1,7 +1,7 @@
 <?php
 // Điểm vào duy nhất của REST API: /PETSHOP/api/...
 define('API_MODE', true);
-require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../thanh_phan/khoi_tao.php';
 require_once __DIR__ . '/routes.php';
 
 header('X-Content-Type-Options: nosniff');

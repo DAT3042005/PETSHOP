@@ -1,8 +1,8 @@
 <?php
-require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/thanh_phan/khoi_tao.php';
 $pageTitle = 'Thức ăn cho chó mèo chính hãng';
-$pageScripts = ['home.js'];
-include __DIR__ . '/includes/header.php';
+$pageScripts = ['trang_chu.js'];
+include __DIR__ . '/thanh_phan/dau_trang.php';
 ?>
 
 <section class="hero">
@@ -12,8 +12,8 @@ include __DIR__ . '/includes/header.php';
             <h1>Bữa ăn ngon cho <span>bé cưng</span> mỗi ngày</h1>
             <p>Thức ăn hạt, pate, bánh thưởng cho chó mèo từ các thương hiệu uy tín: Royal Canin, Hill's, Orijen, Whiskas, Me-O...</p>
             <div class="hero-actions">
-                <a href="<?= url('products.php?pet=dog') ?>" class="btn">Mua cho chó <?= icon('arrow', 18) ?></a>
-                <a href="<?= url('products.php?pet=cat') ?>" class="btn btn-outline">Mua cho mèo <?= icon('arrow', 18) ?></a>
+                <a href="<?= url('san_pham.php?pet=dog') ?>" class="btn">Mua cho chó <?= icon('arrow', 18) ?></a>
+                <a href="<?= url('san_pham.php?pet=cat') ?>" class="btn btn-outline">Mua cho mèo <?= icon('arrow', 18) ?></a>
             </div>
             <div class="hero-stats" id="hero-stats">
                 <div><strong>…</strong><span>Sản phẩm</span></div>
@@ -49,7 +49,7 @@ include __DIR__ . '/includes/header.php';
     <div class="container">
         <div class="section-head">
             <div><h2>Sản phẩm <span>nổi bật</span></h2><p>Được các sen tin chọn nhiều nhất</p></div>
-            <a href="<?= url('products.php?featured=1') ?>" class="link-more">Xem tất cả <?= icon('arrow', 16) ?></a>
+            <a href="<?= url('san_pham.php?featured=1') ?>" class="link-more">Xem tất cả <?= icon('arrow', 16) ?></a>
         </div>
         <div class="product-grid" id="home-featured"></div>
     </div>
@@ -57,23 +57,23 @@ include __DIR__ . '/includes/header.php';
 
 <section class="section">
     <div class="container pet-banners">
-        <a href="<?= url('products.php?pet=dog') ?>" class="pet-banner dog">
+        <a href="<?= url('san_pham.php?pet=dog') ?>" class="pet-banner dog">
             <div class="pb-text">
                 <span class="pill">Dành cho cún</span>
                 <h3 class="mt-2">Thế giới của chó</h3>
                 <p class="muted">Hạt khô, pate, xương gặm & bánh thưởng huấn luyện.</p>
                 <span class="link-more">Khám phá ngay <?= icon('arrow', 16) ?></span>
             </div>
-            <img id="banner-dog" src="<?= url('uploads/products/3182550708180.jpg') ?>" alt="Thức ăn cho chó">
+            <img id="banner-dog" src="<?= url('anh_tai_len/san_pham/3182550708180.jpg') ?>" alt="Thức ăn cho chó">
         </a>
-        <a href="<?= url('products.php?pet=cat') ?>" class="pet-banner cat">
+        <a href="<?= url('san_pham.php?pet=cat') ?>" class="pet-banner cat">
             <div class="pb-text">
                 <span class="pill">Dành cho mèo</span>
                 <h3 class="mt-2">Thế giới của mèo</h3>
                 <p class="muted">Hạt dinh dưỡng, pate, súp thưởng mèo mê tít.</p>
                 <span class="link-more">Khám phá ngay <?= icon('arrow', 16) ?></span>
             </div>
-            <img id="banner-cat" src="<?= url('uploads/products/3182550702423.jpg') ?>" alt="Thức ăn cho mèo">
+            <img id="banner-cat" src="<?= url('anh_tai_len/san_pham/3182550702423.jpg') ?>" alt="Thức ăn cho mèo">
         </a>
     </div>
 </section>
@@ -82,7 +82,7 @@ include __DIR__ . '/includes/header.php';
     <div class="container">
         <div class="section-head">
             <div><h2>Đang <span>giảm giá</span></h2><p>Số lượng có hạn, nhanh tay kẻo lỡ</p></div>
-            <a href="<?= url('products.php?sale=1') ?>" class="link-more">Xem tất cả <?= icon('arrow', 16) ?></a>
+            <a href="<?= url('san_pham.php?sale=1') ?>" class="link-more">Xem tất cả <?= icon('arrow', 16) ?></a>
         </div>
         <div class="product-grid" id="home-sale"></div>
     </div>
@@ -104,7 +104,7 @@ include __DIR__ . '/includes/header.php';
     <div class="container">
         <div class="section-head">
             <div><h2>Bán <span>chạy nhất</span></h2><p>Top sản phẩm được mua nhiều</p></div>
-            <a href="<?= url('products.php?sort=bestseller') ?>" class="link-more">Xem tất cả <?= icon('arrow', 16) ?></a>
+            <a href="<?= url('san_pham.php?sort=bestseller') ?>" class="link-more">Xem tất cả <?= icon('arrow', 16) ?></a>
         </div>
         <div class="product-grid" id="home-best"></div>
     </div>
@@ -117,4 +117,4 @@ include __DIR__ . '/includes/header.php';
     </div>
 </section>
 
-<?php include __DIR__ . '/includes/footer.php'; ?>
+<?php include __DIR__ . '/thanh_phan/chan_trang.php'; ?>
