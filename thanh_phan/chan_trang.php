@@ -21,7 +21,6 @@
             <a href="<?= url('don_hang.php') ?>">Tra cứu đơn hàng</a>
             <a href="<?= url('lien_he.php') ?>">Liên hệ – góp ý</a>
             <a href="<?= url('tai_khoan.php') ?>">Tài khoản</a>
-            <a href="<?= url('tai_lieu_api.php') ?>">Tài liệu REST API</a>
         </div>
         <div>
             <h4>Liên hệ</h4>

@@ -42,7 +42,7 @@
             </div>` : `<div class="alert alert-info">Sản phẩm tạm hết hàng. Vui lòng quay lại sau.</div>`}
             <div class="pd-perks">
                 <div>✔ Cam kết chính hãng</div><div>🚚 Freeship đơn từ 300.000₫</div>
-                <div>↺ Đổi trả trong 7 ngày</div><div>☎ Tư vấn: 1900 6868</div>
+                <div>↺ Đổi trả trong 7 ngày</div><div>☎ Tư vấn: 0392113111</div>
             </div>
         </div>`;
     $('#pd-desc').textContent = p.description || p.short_desc || '';

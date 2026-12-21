@@ -7,9 +7,9 @@ define('DB_PASS', '');
 
 // Thông tin cửa hàng
 define('SITE_NAME', 'PinkPaw Pet Shop');
-define('SITE_PHONE', '1900 6868');
-define('SITE_EMAIL', 'hotro@pinkpaw.vn');
-define('SITE_ADDRESS', '123 Đường Hoa Hồng, Quận 3, TP. Hồ Chí Minh');
+define('SITE_PHONE', '0392113111');
+define('SITE_EMAIL', 'tugiadat7@gmail.com');
+define('SITE_ADDRESS', 'Phường 5, Trà Vinh');
 
 // Phí vận chuyển: miễn phí khi đơn từ FREE_SHIP_MIN trở lên
 define('SHIPPING_FEE', 30000);

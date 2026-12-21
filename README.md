@@ -100,7 +100,7 @@ Bạn cũng có thể tự đăng ký tài khoản mới ở trang **Đăng ký*
 
 ## 4. Hướng dẫn cho quản trị viên và nhân viên
 
-Đăng nhập bằng tài khoản quản trị viên hoặc nhân viên rồi vào http://localhost/PETSHOP/quan_tri/
+Vào thẳng trang web http://localhost/PETSHOP/, bấm **Đăng nhập** và dùng tài khoản quản trị viên hoặc nhân viên. Đăng nhập xong, website tự chuyển sang trang quản trị, không cần gõ đường dẫn riêng.
 
 - **Quản trị viên** dùng được tất cả các mục bên dưới.
 - **Nhân viên** dùng được mọi mục **trừ** Khách hàng, Nhân viên và Mã giảm giá (các mục này không hiện trong menu của nhân viên).

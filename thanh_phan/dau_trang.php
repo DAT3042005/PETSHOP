@@ -22,7 +22,6 @@ $curPage = basename($_SERVER['SCRIPT_NAME']);
 <div class="topbar">
     <div class="container topbar-inner">
         <span><?= icon('truck', 15) ?> Miễn phí giao hàng cho đơn từ <?= money(FREE_SHIP_MIN) ?></span>
-        <span class="hide-sm"><?= icon('phone', 15) ?> Hotline: <?= e(SITE_PHONE) ?></span>
     </div>
 </div>
 
