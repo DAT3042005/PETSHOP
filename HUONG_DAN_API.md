@@ -107,7 +107,7 @@ curl -s -i -X POST -H "Content-Type: application/json" -d '{"a":1}' -c cookie-kh
 ### A. Xem dữ liệu, không cần đăng nhập (GET)
 
 ```bash
-# 1. Danh sách toàn bộ API (84 endpoint)
+# 1. Danh sách toàn bộ API (93 endpoint)
 curl -s http://localhost/PETSHOP/api/
 
 # 2. Danh sách sản phẩm, mỗi trang 3 sản phẩm
@@ -228,7 +228,9 @@ curl -s -b cookie-admin.txt http://localhost/PETSHOP/api/admin/customers
 curl -s -b cookie-admin.txt -X POST -H "Content-Type: application/json" http://localhost/PETSHOP/api/auth/logout
 ```
 
-### E. Các API bổ sung (14 API, file `api/routes/extra.php`)
+### E. Các API bổ sung (23 API)
+
+**14 API trong file `api/routes/extra.php`:**
 
 | Phương thức | Đường dẫn | Công dụng | Quyền |
 |---|---|---|---|
@@ -246,6 +248,20 @@ curl -s -b cookie-admin.txt -X POST -H "Content-Type: application/json" http://l
 | GET | `/admin/reports/products` | Sản phẩm bán ra theo khoảng ngày | Nhân viên |
 | GET | `/admin/reports/inventory` | Tồn kho, giá trị kho, hàng sắp hết | Nhân viên |
 | POST | `/admin/inventory` | Nhập kho / kiểm kê nhiều sản phẩm một lần | Nhân viên |
+
+**9 API thêm sau, nằm cạnh các API cùng nhóm** (`catalog.php`, `customer.php`, `admin.php`):
+
+| Phương thức | Đường dẫn | Công dụng | Quyền |
+|---|---|---|---|
+| GET | `/coupons` | Các mã giảm giá còn dùng được, số tiền được giảm | Công khai |
+| POST | `/wishlist/to-cart` | Thêm tất cả sản phẩm yêu thích vào giỏ | Đăng nhập |
+| DELETE | `/wishlist` | Xoá toàn bộ danh sách yêu thích | Đăng nhập |
+| GET | `/admin/orders/export` | Xuất đơn hàng ra file mở bằng Excel | Nhân viên |
+| PATCH | `/admin/orders` | Cập nhật nhiều đơn một lúc | Nhân viên |
+| GET | `/admin/orders/{id}/history` | Lịch sử trạng thái đơn: ai đổi, lúc nào | Nhân viên |
+| GET | `/admin/contacts/{id}` | Chi tiết một liên hệ | Nhân viên |
+| GET | `/admin/coupons/{id}` | Chi tiết mã giảm giá, số đơn đã dùng | Admin |
+| GET | `/admin/staff/{id}` | Chi tiết nhân viên, các đơn vừa xử lý | Admin |
 
 **Xử lý đầu vào và đầu ra** nằm trong `api/validate.php`:
 
@@ -271,6 +287,16 @@ curl -s -b cookie-admin.txt -H "Content-Type: application/json" -d '{"mode":"add
 
 # 5. Nhập kho sai → 422, báo rõ dòng nào sai, không lưu dòng nào
 curl -s -i -b cookie-admin.txt -H "Content-Type: application/json" -d '{"mode":"add","items":[{"product_id":1,"quantity":-5}]}' http://localhost/PETSHOP/api/admin/inventory
+
+# 6. Các mã giảm giá dùng được cho đơn 400.000đ
+curl -s "http://localhost/PETSHOP/api/coupons?subtotal=400000"
+
+# 7. Duyệt 2 đơn cùng lúc, rồi xem lịch sử của một đơn (thay 5 và 6 bằng id đơn có thật)
+curl -s -b cookie-admin.txt -X PATCH -H "Content-Type: application/json" -d '{"ids":[5,6],"status":"confirmed"}' http://localhost/PETSHOP/api/admin/orders
+curl -s -b cookie-admin.txt http://localhost/PETSHOP/api/admin/orders/5/history
+
+# 8. Xuất các đơn đã hoàn thành ra file, mở bằng Excel
+curl -s -b cookie-admin.txt -o don_hang.csv "http://localhost/PETSHOP/api/admin/orders/export?status=completed"
 ```
 
 > Mẹo khi demo: chạy một lệnh bằng terminal (ví dụ đổi trạng thái đơn), rồi mở trang quản trị trên trình duyệt và tải lại. Thầy sẽ thấy dữ liệu thay đổi theo đúng lệnh vừa chạy.
@@ -279,7 +305,7 @@ curl -s -i -b cookie-admin.txt -H "Content-Type: application/json" -d '{"mode":"
 
 ## Phần 6. Xem tất cả API
 
-- Gõ `curl -s http://localhost/PETSHOP/api/` để xem danh sách 84 API kèm mô tả và dữ liệu cần gửi.
+- Gõ `curl -s http://localhost/PETSHOP/api/` để xem danh sách 93 API kèm mô tả và dữ liệu cần gửi.
 - Hoặc mở trên trình duyệt: http://localhost/PETSHOP/tai_lieu_api.php
 
 ---

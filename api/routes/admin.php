@@ -242,8 +242,9 @@ $r->delete('/admin/brands/{id}', function ($a) {
 
 // ================= Đơn hàng =================
 
-$r->get('/admin/orders', function () {
-    auth_staff();
+/** Điều kiện lọc đơn hàng từ query string, dùng chung cho danh sách và xuất file */
+function api_order_filter(): array
+{
     $where = ['1'];
     $params = [];
     if (isset(order_statuses()[qs('status', '')])) { $where[] = 'o.status = ?'; $params[] = qs('status'); }
@@ -251,7 +252,12 @@ $r->get('/admin/orders', function () {
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)qs('from'))) { $where[] = 'DATE(o.created_at) >= ?'; $params[] = qs('from'); }
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)qs('to'))) { $where[] = 'DATE(o.created_at) <= ?'; $params[] = qs('to'); }
     if ($uid = (int)qs('user_id', 0)) { $where[] = 'o.user_id = ?'; $params[] = $uid; }
-    $w = implode(' AND ', $where);
+    return [implode(' AND ', $where), $params];
+}
+
+$r->get('/admin/orders', function () {
+    auth_staff();
+    [$w, $params] = api_order_filter();
     $st = db()->prepare("SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders o WHERE $w");
     $st->execute($params);
     [$count, $sum] = $st->fetch(PDO::FETCH_NUM);
@@ -266,6 +272,35 @@ $r->get('/admin/orders', function () {
     ]);
 }, 'Danh sách đơn hàng. Lọc: status, q (mã/tên/SĐT), from, to (YYYY-MM-DD), user_id, page, limit', 'staff');
 
+/** Một ô CSV: ô bắt đầu bằng = + - @ bị Excel hiểu là công thức nên thêm dấu nháy; số điện thoại giữ được số 0 đầu */
+function csv_cell($v): string
+{
+    $s = (string)$v;
+    if (is_string($v) && preg_match('/^0\d+$/', $s)) $s = '="' . $s . '"';
+    elseif (is_string($v) && preg_match('/^[\s]*[=+\-@]/', $s)) $s = "'" . $s;
+    return '"' . str_replace('"', '""', $s) . '"';
+}
+
+// Phải khai báo trước /admin/orders/{id}, nếu không "export" sẽ bị hiểu là một id
+$r->get('/admin/orders/export', function () {
+    auth_staff();
+    [$w, $params] = api_order_filter();
+    $st = db()->prepare("SELECT o.*, (SELECT SUM(quantity) FROM order_items WHERE order_id = o.id) AS item_count FROM orders o WHERE $w ORDER BY o.created_at DESC, o.id DESC");
+    $st->execute($params);
+    header('Content-Type: text/csv; charset=utf-16le');
+    header('Content-Disposition: attachment; filename="don_hang_' . date('Ymd_His') . '.csv"');
+    // Ghi UTF-16 và ngăn cột bằng tab: Excel tách đúng cột và đọc đúng tiếng Việt dù máy cài dấu phân cách là , hay ;
+    echo "\xFF\xFE";
+    $line = fn(array $cells) => print(mb_convert_encoding(implode("\t", array_map('csv_cell', $cells)) . "\r\n", 'UTF-16LE', 'UTF-8'));
+    $line(['Mã đơn', 'Ngày đặt', 'Người nhận', 'Điện thoại', 'Email', 'Địa chỉ', 'Số lượng', 'Tạm tính', 'Giảm giá', 'Phí giao', 'Tổng tiền', 'Mã giảm giá', 'Thanh toán', 'Trạng thái', 'Ghi chú']);
+    foreach ($st as $o) {
+        $line([$o['code'], $o['created_at'], $o['customer_name'], $o['phone'], $o['email'], $o['address'], (int)$o['item_count'],
+            (int)$o['subtotal'], (int)$o['discount'], (int)$o['shipping_fee'], (int)$o['total'], $o['coupon_code'],
+            $o['payment_status'] === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán', order_statuses()[$o['status']] ?? $o['status'], $o['note']]);
+    }
+    exit;
+}, 'Xuất đơn hàng ra file CSV mở bằng Excel. Lọc giống danh sách đơn: status, q, from, to, user_id', 'staff');
+
 $r->get('/admin/orders/{id}', function ($a) {
     auth_staff();
     $o = find_or_404('SELECT * FROM orders WHERE id = ?', [(int)$a['id']], 'Không tìm thấy đơn hàng.');
@@ -278,27 +313,83 @@ $r->get('/admin/orders/{id}', function ($a) {
     ok($data, null, 200, ['statuses' => order_statuses()]);
 }, 'Chi tiết đơn hàng + thông tin khách', 'staff');
 
+$r->get('/admin/orders/{id}/history', function ($a) {
+    auth_staff();
+    $o = find_or_404('SELECT id, code, status FROM orders WHERE id = ?', [path_id($a['id'])], 'Không tìm thấy đơn hàng.');
+    $st = db()->prepare('SELECT h.*, u.name, u.role FROM order_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE h.order_id = ? ORDER BY h.id');
+    $st->execute([$o['id']]);
+    $labels = order_statuses();
+    ok(['order_id' => (int)$o['id'], 'code' => $o['code'], 'status' => $o['status'], 'items' => array_map(fn($h) => [
+        'id' => (int)$h['id'],
+        'old_status' => $h['old_status'], 'old_label' => $labels[$h['old_status']] ?? null,
+        'new_status' => $h['new_status'], 'new_label' => $labels[$h['new_status']],
+        'changed_by' => $h['changed_by'] ? ['id' => (int)$h['changed_by'], 'name' => $h['name'], 'role' => $h['role']] : null,
+        'created_at' => $h['created_at'],
+    ], $st->fetchAll())]);
+}, 'Lịch sử trạng thái đơn: đổi từ gì sang gì, ai đổi, lúc nào', 'staff');
+
+/** Đổi trạng thái và/hoặc thanh toán của một đơn (gọi bên trong giao dịch). Tham số null = giữ nguyên */
+function api_order_update(PDO $pdo, int $id, ?string $new, ?string $pay): void
+{
+    // Khoá dòng để không ghi đè khi khách huỷ đơn cùng lúc
+    $o = find_or_404('SELECT * FROM orders WHERE id = ? FOR UPDATE', [$id], "Không tìm thấy đơn hàng id $id.");
+    $new ??= $o['status'];
+    $pay ??= $o['payment_status'];
+    validate(['payment_status' => !in_array($pay, ['paid', 'unpaid'], true) ? 'Trạng thái thanh toán chỉ nhận: paid, unpaid.' : null]);
+    if (!isset(order_statuses()[$new])) fail('Trạng thái không hợp lệ.', 422);
+    if ($o['status'] === 'cancelled' && $new !== 'cancelled') fail('Đơn hàng ' . $o['code'] . ' đã huỷ, không thể chuyển sang trạng thái khác.', 409);
+    if ($new === 'cancelled' && $o['status'] !== 'cancelled') {
+        cancel_order($id);
+    } elseif ($new !== $o['status']) {
+        if ($new === 'completed' && $o['payment_method'] === 'cod') $pay = 'paid';
+        $pdo->prepare('UPDATE orders SET status = ?, updated_at = NOW() WHERE id = ?')->execute([$new, $id]);
+        log_order_status($id, $o['status'], $new);
+    }
+    $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?')->execute([$pay, $id]);
+}
+
 $r->patch('/admin/orders/{id}', function ($a) {
     auth_staff();
-    api_transaction(function (PDO $pdo) use ($a) {
-        // Khoá dòng để không ghi đè khi khách huỷ đơn cùng lúc
-        $o = find_or_404('SELECT * FROM orders WHERE id = ? FOR UPDATE', [(int)$a['id']], 'Không tìm thấy đơn hàng.');
-        $new = (string)in('status', $o['status']);
-        $pay = (string)in('payment_status', $o['payment_status']);
-        validate(['payment_status' => !in_array($pay, ['paid', 'unpaid'], true) ? 'Trạng thái thanh toán chỉ nhận: paid, unpaid.' : null]);
-        if (!isset(order_statuses()[$new])) fail('Trạng thái không hợp lệ.', 422);
-        if ($o['status'] === 'cancelled' && $new !== 'cancelled') fail('Đơn hàng đã huỷ, không thể chuyển sang trạng thái khác.', 409);
-        if ($new === 'cancelled' && $o['status'] !== 'cancelled') {
-            cancel_order((int)$o['id']);
-        } elseif ($new !== $o['status']) {
-            if ($new === 'completed' && $o['payment_method'] === 'cod') $pay = 'paid';
-            $pdo->prepare('UPDATE orders SET status = ?, updated_at = NOW() WHERE id = ?')->execute([$new, $o['id']]);
-        }
-        $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?')->execute([$pay, $o['id']]);
-    });
+    $new = in('status');
+    $pay = in('payment_status');
+    api_transaction(fn(PDO $pdo) => api_order_update($pdo, (int)$a['id'], $new === null ? null : (string)$new, $pay === null ? null : (string)$pay));
     $o = find_or_404('SELECT * FROM orders WHERE id = ?', [(int)$a['id']]);
     ok(order_json($o), 'Đã cập nhật đơn hàng ' . $o['code'] . '.');
 }, 'Cập nhật đơn: {status?, payment_status?: paid|unpaid}. Huỷ đơn sẽ hoàn kho.', 'staff');
+
+$r->patch('/admin/orders', function () {
+    auth_staff();
+    $d = input_check(body(), [
+        'status' => ['type' => 'enum', 'in' => array_keys(order_statuses()), 'label' => 'Trạng thái đơn'],
+        'payment_status' => ['type' => 'enum', 'in' => ['paid', 'unpaid'], 'label' => 'Trạng thái thanh toán'],
+    ]);
+    $ids = body()['ids'] ?? null;
+    validate([
+        'ids' => !is_array($ids) || !array_is_list($ids) || !$ids || count($ids) > 50 ? 'ids phải là danh sách 1–50 mã đơn.' : null,
+        'status' => $d['status'] === null && $d['payment_status'] === null ? 'Gửi ít nhất một trường: status, payment_status.' : null,
+    ]);
+    $errors = [];
+    foreach ($ids as $i => $v) {
+        [$ids[$i], $err] = input_value($v, ['type' => 'int', 'min' => 1, 'label' => 'Mã đơn']);
+        if ($err) $errors["ids.$i"] = 'Dòng ' . ($i + 1) . ": $err";
+    }
+    validate($errors);
+    $ids = array_values(array_unique($ids));
+    sort($ids); // khoá theo thứ tự id để hai người cập nhật cùng lúc không khoá chéo nhau
+    $marks = implode(',', array_fill(0, count($ids), '?'));
+
+    api_transaction(function (PDO $pdo) use ($ids, $d, $marks) {
+        $pdo->prepare("SELECT id FROM orders WHERE id IN ($marks) ORDER BY id FOR UPDATE")->execute($ids);
+        if ($d['status'] === 'cancelled') {
+            // Huỷ nhiều đơn sẽ hoàn kho nhiều sản phẩm: khoá trước tất cả theo thứ tự id
+            $pdo->prepare("SELECT id FROM products WHERE id IN (SELECT product_id FROM order_items WHERE order_id IN ($marks)) ORDER BY id FOR UPDATE")->execute($ids);
+        }
+        foreach ($ids as $id) api_order_update($pdo, $id, $d['status'], $d['payment_status']);
+    });
+    $st = db()->prepare("SELECT * FROM orders WHERE id IN ($marks) ORDER BY id");
+    $st->execute($ids);
+    ok(['updated' => count($ids), 'items' => array_map(fn($o) => order_json($o), $st->fetchAll())], 'Đã cập nhật ' . count($ids) . ' đơn hàng.');
+}, 'Cập nhật nhiều đơn một lúc: {ids: [1, 2], status?, payment_status?} – một đơn lỗi thì không đơn nào được lưu', 'staff');
 
 // ================= Khách hàng =================
 
@@ -376,6 +467,14 @@ $r->get('/admin/coupons', function () {
     ok(array_map('api_coupon_json', db()->query('SELECT * FROM coupons ORDER BY id DESC')->fetchAll()));
 }, 'Danh sách mã giảm giá', 'admin');
 
+$r->get('/admin/coupons/{id}', function ($a) {
+    auth_admin();
+    $c = find_or_404('SELECT * FROM coupons WHERE id = ?', [path_id($a['id'])], 'Không tìm thấy mã giảm giá.');
+    $st = db()->prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(discount), 0) AS total_discount FROM orders WHERE coupon_code = ? AND status <> 'cancelled'");
+    $st->execute([$c['code']]);
+    ok(api_coupon_json($c) + array_map('intval', $st->fetch()));
+}, 'Chi tiết mã giảm giá + số đơn đã dùng, tổng tiền đã giảm (không tính đơn huỷ)', 'admin');
+
 $r->post('/admin/coupons', function () {
     auth_admin();
     $c = api_coupon_payload();
@@ -434,6 +533,14 @@ $r->get('/admin/staff', function () {
     $rows = db()->query("SELECT * FROM users WHERE role = 'staff' ORDER BY id DESC")->fetchAll();
     ok(array_map('user_json', $rows));
 }, 'Danh sách nhân viên', 'admin');
+
+$r->get('/admin/staff/{id}', function ($a) {
+    auth_admin();
+    $u = api_staff_find(path_id($a['id']));
+    $st = db()->prepare('SELECT h.old_status, h.new_status, h.created_at, o.id AS order_id, o.code FROM order_status_history h JOIN orders o ON o.id = h.order_id WHERE h.changed_by = ? ORDER BY h.id DESC LIMIT 10');
+    $st->execute([$u['id']]);
+    ok(user_json($u) + ['recent_changes' => out_rows($st->fetchAll(), ['order_id' => 'int', 'code' => 'string', 'old_status' => 'string', 'new_status' => 'string', 'created_at' => 'string'])]);
+}, 'Chi tiết nhân viên + 10 lần đổi trạng thái đơn gần nhất', 'admin');
 
 $r->post('/admin/staff', function () {
     auth_admin();
@@ -501,6 +608,12 @@ $r->get('/admin/contacts', function () {
     ok(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name'], 'email' => $c['email'], 'phone' => $c['phone'],
         'message' => $c['message'], 'is_read' => (bool)$c['is_read'], 'created_at' => $c['created_at']], $rows));
 }, 'Danh sách liên hệ của khách', 'staff');
+
+$r->get('/admin/contacts/{id}', function ($a) {
+    auth_staff();
+    $c = find_or_404('SELECT * FROM contacts WHERE id = ?', [path_id($a['id'])], 'Không tìm thấy liên hệ.');
+    ok(out_row($c, ['id' => 'int', 'user_id' => 'int', 'name' => 'string', 'email' => 'string', 'phone' => 'string', 'message' => 'string', 'is_read' => 'bool', 'created_at' => 'string']));
+}, 'Chi tiết một liên hệ (không tự đánh dấu đã đọc)', 'staff');
 
 $r->patch('/admin/contacts/{id}', function ($a) {
     auth_staff();

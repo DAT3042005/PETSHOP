@@ -107,12 +107,16 @@ $r->get('/orders/{code}/tracking', function ($a) {
     auth_user();
     $o = api_my_order($a['code']);
     $labels = order_statuses();
-    $flow = $o['status'] === 'cancelled' ? ['pending', 'cancelled'] : ['pending', 'confirmed', 'shipping', 'completed'];
+    // Lần gần nhất đơn chuyển sang từng trạng thái
+    $times = array_column(api_rows('SELECT new_status, created_at FROM order_status_history WHERE order_id = ? ORDER BY id', [$o['id']]), 'created_at', 'new_status');
+    $flow = ['pending', 'confirmed', 'shipping', 'completed'];
+    // Đơn huỷ: chỉ hiện những bước đơn đã đi qua rồi tới bước huỷ
+    if ($o['status'] === 'cancelled') $flow = [...array_filter($flow, fn($s) => $s === 'pending' || isset($times[$s])), 'cancelled'];
     $current = array_search($o['status'], $flow, true);
     $steps = [];
     foreach ($flow as $i => $s) {
-        // Database chỉ lưu lúc đặt và lần cập nhật cuối, nên bước ở giữa không có thời gian
-        $time = $i === 0 ? $o['created_at'] : ($i === $current ? $o['updated_at'] : null);
+        // Bước bị bỏ qua (VD: chuyển thẳng từ chờ xác nhận sang đang giao) thì không có thời gian
+        $time = $i === 0 ? $o['created_at'] : ($i <= $current ? $times[$s] ?? null : null);
         $steps[] = ['status' => $s, 'label' => $labels[$s], 'done' => $i <= $current, 'current' => $i === $current, 'time' => $time];
     }
     ok(['code' => $o['code'], 'status' => $o['status'], 'status_label' => $labels[$o['status']],

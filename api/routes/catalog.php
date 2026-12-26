@@ -151,6 +151,19 @@ $r->get('/home', function () {
     ]);
 }, 'Dữ liệu trang chủ: thống kê, nổi bật, giảm giá, bán chạy, đánh giá');
 
+$r->get('/coupons', function () {
+    $d = input_check($_GET, ['subtotal' => ['type' => 'int', 'min' => 0, 'max' => API_MAX_PRICE, 'label' => 'Tạm tính']]);
+    $subtotal = $d['subtotal'] ?? (int)cart_summary()['subtotal'];
+    $st = db()->prepare('SELECT * FROM coupons WHERE status = 1 AND (expires_at IS NULL OR expires_at >= ?) AND (max_uses = 0 OR used < max_uses) ORDER BY min_order, id');
+    $st->execute([date('Y-m-d')]);
+    ok(array_map(fn($c) => [
+        'code' => $c['code'], 'type' => $c['type'], 'value' => (int)$c['value'], 'min_order' => (int)$c['min_order'], 'expires_at' => $c['expires_at'],
+        'usable' => $subtotal >= $c['min_order'],
+        'need_more' => max(0, (int)$c['min_order'] - $subtotal),
+        'discount' => $subtotal >= $c['min_order'] ? coupon_discount($c, $subtotal) : 0,
+    ], $st->fetchAll()));
+}, 'Các mã giảm giá còn dùng được, kèm số tiền được giảm (?subtotal=, mặc định lấy theo giỏ hàng)');
+
 $r->get('/coupons/{code}', function ($p) {
     $subtotal = (int)qs('subtotal', cart_summary()['subtotal']);
     [$c, $err] = validate_coupon($p['code'], $subtotal);

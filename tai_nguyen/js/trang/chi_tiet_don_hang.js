@@ -1,17 +1,15 @@
-// Chi tiết đơn: GET /api/orders/{code}; POST /api/orders/{code}/cancel; POST /api/orders/{code}/reorder
+// Chi tiết đơn: GET /api/orders/{code}; GET /api/orders/{code}/tracking; POST /api/orders/{code}/cancel; POST /api/orders/{code}/reorder
 (() => {
     const root = $('#order-root');
     const code = root.dataset.code;
-    const steps = [['pending', 'Đặt hàng'], ['confirmed', 'Xác nhận'], ['shipping', 'Đang giao'], ['completed', 'Hoàn thành']];
 
-    function render(o) {
-        const idx = steps.findIndex(s => s[0] === o.status);
+    function render(o, steps) {
         root.innerHTML = `
         <div class="card">
             <div class="flex-between mb-2"><div>Đặt lúc ${fmtDate(o.created_at)}</div>${statusBadge(o.status)}</div>
-            ${o.status === 'cancelled' ? '<div class="alert alert-error mb-0">Đơn hàng này đã bị huỷ.</div>' : `
-            <div class="order-track">${steps.map(([, label], i) => `
-                <div class="ot-step ${i <= idx ? 'done' : ''}"><div class="dot">${i <= idx ? icon('check', 16) : i + 1}</div>${label}</div>`).join('')}</div>`}
+            ${o.status === 'cancelled' ? '<div class="alert alert-error">Đơn hàng này đã bị huỷ.</div>' : ''}
+            <div class="order-track">${steps.map((s, i) => `
+                <div class="ot-step ${s.done ? 'done' : ''}"><div class="dot">${s.done ? icon('check', 16) : i + 1}</div>${esc(s.label)}${s.time ? `<small>${fmtDate(s.time)}</small>` : ''}</div>`).join('')}</div>
         </div>
         <div class="card">
             <div class="card-title">${icon('box')} Sản phẩm</div>
@@ -57,7 +55,11 @@
     });
 
     async function load() {
-        try { render((await API.get('/orders/' + encodeURIComponent(code))).data); }
+        const path = '/orders/' + encodeURIComponent(code);
+        try {
+            const [o, t] = await Promise.all([API.get(path), API.get(path + '/tracking')]);
+            render(o.data, t.data.steps);
+        }
         catch (e) { root.innerHTML = emptyBox('box', 'Không tìm thấy đơn hàng', esc(e.message), `<a href="${url('don_hang.php')}" class="btn">Về danh sách đơn</a>`); }
     }
     load();

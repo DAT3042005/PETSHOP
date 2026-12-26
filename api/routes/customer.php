@@ -179,6 +179,32 @@ $r->post('/wishlist', function () {
     created(['product_id' => $id, 'liked' => true], 'Đã thêm vào danh sách yêu thích ♥');
 }, 'Thêm vào yêu thích: {product_id}', 'user');
 
+$r->post('/wishlist/to-cart', function () {
+    $u = auth_user();
+    $st = db()->prepare('SELECT p.id, p.name, p.stock FROM wishlist w JOIN products p ON p.id = w.product_id WHERE w.user_id = ? AND p.status = 1 ORDER BY w.created_at DESC, p.id');
+    $st->execute([$u['id']]);
+    $rows = $st->fetchAll();
+    if (!$rows) fail('Danh sách yêu thích đang trống.', 409);
+    $added = $skipped = [];
+    foreach ($rows as $p) {
+        $id = (int)$p['id'];
+        // Đã có trong giỏ thì giữ nguyên số lượng, để bấm hai lần không bị cộng dồn
+        $why = isset(cart()[$id]) ? 'Đã có trong giỏ' : ($p['stock'] <= 0 ? 'Hết hàng' : null);
+        if ($why) { $skipped[] = ['product_id' => $id, 'name' => $p['name'], 'reason' => $why]; continue; }
+        cart_set($id, 1);
+        $added[] = $id;
+    }
+    if (!$added) fail('Các sản phẩm yêu thích đều đã có trong giỏ hoặc đang hết hàng.', 409);
+    ok(['added' => $added, 'skipped' => $skipped, 'cart' => cart_json()], 'Đã thêm ' . count($added) . ' sản phẩm yêu thích vào giỏ hàng.');
+}, 'Thêm tất cả sản phẩm yêu thích vào giỏ, mỗi món 1 (bỏ qua món hết hàng hoặc đã có trong giỏ)', 'user');
+
+$r->delete('/wishlist', function () {
+    $u = auth_user();
+    $st = db()->prepare('DELETE FROM wishlist WHERE user_id = ?');
+    $st->execute([$u['id']]);
+    ok(['removed' => $st->rowCount()], 'Đã xoá toàn bộ danh sách yêu thích.');
+}, 'Xoá toàn bộ danh sách yêu thích', 'user');
+
 $r->delete('/wishlist/{id}', function ($a) {
     $u = auth_user();
     db()->prepare('DELETE FROM wishlist WHERE user_id = ? AND product_id = ?')->execute([$u['id'], (int)$a['id']]);
@@ -241,7 +267,9 @@ $r->post('/orders', function () {
     $pdo->beginTransaction();
     try {
         $lock = $pdo->prepare('SELECT stock, status FROM products WHERE id = ? FOR UPDATE');
-        foreach ($sum['items'] as $it) {
+        $sorted = $sum['items'];
+        usort($sorted, fn($x, $y) => $x['product']['id'] <=> $y['product']['id']); // khoá theo thứ tự id để không khoá chéo nhau
+        foreach ($sorted as $it) {
             $lock->execute([$it['product']['id']]);
             $row = $lock->fetch();
             if (!$row || !$row['status'] || $row['stock'] < $it['qty']) {
@@ -261,6 +289,7 @@ $r->post('/orders', function () {
             ->execute([$code, $u['id'], $d['name'], $d['phone'], $d['email'] ?: null, $d['address'], $d['note'],
                 $sum['subtotal'], $sum['discount'], $sum['shipping'], $sum['total'], $couponCode, $d['payment']]);
         $orderId = (int)$pdo->lastInsertId();
+        log_order_status($orderId, null, 'pending');
         $ins = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, image, price, quantity) VALUES (?, ?, ?, ?, ?, ?)');
         $dec = $pdo->prepare('UPDATE products SET stock = stock - ?, sold = sold + ? WHERE id = ?');
         foreach ($sum['items'] as $it) {

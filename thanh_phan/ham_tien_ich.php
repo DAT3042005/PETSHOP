@@ -335,6 +335,13 @@ function payment_label(string $m): string
     return $m === 'bank' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)';
 }
 
+/** Ghi lại một lần đổi trạng thái đơn: đổi từ gì sang gì, ai đổi. $old = null khi đơn vừa được tạo */
+function log_order_status(int $orderId, ?string $old, string $new): void
+{
+    db()->prepare('INSERT INTO order_status_history (order_id, old_status, new_status, changed_by) VALUES (?, ?, ?, ?)')
+        ->execute([$orderId, $old, $new, current_user()['id'] ?? null]);
+}
+
 /** Huỷ đơn & hoàn kho (dùng luôn giao dịch đang mở nếu có) */
 function cancel_order(int $orderId): void
 {
@@ -345,16 +352,18 @@ function cancel_order(int $orderId): void
     $st->execute([$orderId]);
     $order = $st->fetch();
     if ($order && $order['status'] !== 'cancelled') {
-        if ($order['coupon_code']) {
-            $pdo->prepare('UPDATE coupons SET used = GREATEST(used - 1, 0) WHERE code = ?')->execute([$order['coupon_code']]);
-        }
-        $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?');
+        // Cập nhật sản phẩm (theo thứ tự id) rồi mới tới mã giảm giá, cùng thứ tự với lúc đặt hàng để không khoá chéo nhau
+        $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? ORDER BY product_id');
         $items->execute([$orderId]);
         $up = $pdo->prepare('UPDATE products SET stock = stock + ?, sold = GREATEST(sold - ?, 0) WHERE id = ?');
         foreach ($items as $it) {
             if ($it['product_id']) $up->execute([$it['quantity'], $it['quantity'], $it['product_id']]);
         }
+        if ($order['coupon_code']) {
+            $pdo->prepare('UPDATE coupons SET used = GREATEST(used - 1, 0) WHERE code = ?')->execute([$order['coupon_code']]);
+        }
         $pdo->prepare("UPDATE orders SET status = 'cancelled', updated_at = NOW() WHERE id = ?")->execute([$orderId]);
+        log_order_status($orderId, $order['status'], 'cancelled');
     }
     if ($own) $pdo->commit();
 }

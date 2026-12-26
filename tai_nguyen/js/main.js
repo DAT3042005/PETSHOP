@@ -254,6 +254,46 @@ document.addEventListener('click', (ev) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
 });
 
+// Gợi ý khi gõ tìm kiếm: GET /api/search/suggest?q=
+(() => {
+    const box = $('[data-suggest]');
+    const input = box?.closest('form').elements.q;
+    if (!box || !input) return;
+    let timer, last = '';
+    const hide = () => { box.hidden = true; };
+
+    async function load() {
+        const q = input.value.trim();
+        last = q;
+        if (q.length < 2) return hide();
+        try {
+            const { data: d } = await API.get('/search/suggest', { q, limit: 5 });
+            if (q !== last || document.activeElement !== input) return; // đã gõ tiếp hoặc rời ô tìm kiếm, bỏ kết quả cũ
+            const tag = (type, items) => items.map(x => `<a class="ss-tag" href="${url('san_pham.php?' + type + '=' + encodeURIComponent(x.slug))}">${esc(x.name)}</a>`).join('');
+            const tags = tag('category', d.categories) + tag('brand', d.brands);
+            box.innerHTML = (tags ? `<div class="ss-tags">${tags}</div>` : '') + d.products.map(p => `
+                <a class="ss-item" href="${url('chi_tiet_san_pham.php?slug=' + encodeURIComponent(p.slug))}">
+                    <img src="${esc(p.image_url)}" alt=""><span>${esc(p.name)}</span><b>${money(p.final_price)}</b></a>`).join('')
+                || '<div class="ss-empty">Không có gợi ý phù hợp.</div>';
+            box.hidden = false;
+        } catch { hide(); } // gợi ý lỗi thì thôi, vẫn tìm kiếm bình thường được
+    }
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+    input.addEventListener('focus', () => { if (box.innerHTML && input.value.trim() === last && last.length >= 2) box.hidden = false; });
+    // Phím mũi tên để chọn gợi ý, Esc để đóng
+    input.form.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { hide(); return; }
+        if (box.hidden || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+        const list = [input, ...$$('a', box)];
+        const i = list.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+        list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus();
+    });
+    document.addEventListener('click', (e) => { if (!input.form.contains(e.target)) hide(); });
+    input.form.addEventListener('focusout', (e) => { if (e.relatedTarget && !input.form.contains(e.relatedTarget)) hide(); });
+})();
+
 // Menu mobile
 $('[data-toggle-nav]')?.addEventListener('click', () => $('[data-nav]')?.classList.toggle('open'));
 

@@ -103,6 +103,7 @@ include __DIR__ . '/thanh_phan/dau_trang.php';
             'PUT /account': { name: 'Nguyễn Thu Hà', phone: '0912345678', address: 'Đà Nẵng' },
             'POST /products/{key}/reviews': { rating: 5, comment: 'Rất tốt!' },
             'PATCH /admin/products/{id}': { is_featured: true, stock: 50 },
+            'PATCH /admin/orders': { ids: [3, 4], status: 'confirmed' },
             'PATCH /admin/orders/{id}': { status: 'confirmed', payment_status: 'unpaid' },
             'PATCH /admin/customers/{id}': { status: false },
             'POST /admin/categories': { name: 'Sữa cho chó mèo', pet_type: 'both', description: 'Sữa bột thay thế' },
