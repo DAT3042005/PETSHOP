@@ -28,8 +28,8 @@ $r->post('/auth/register', function () {
     $d = ['name' => (string)in('name', ''), 'email' => mb_strtolower((string)in('email', '')), 'phone' => (string)in('phone', '')];
     $pass = (string)in('password', '');
     $errors = [
-        'name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên.' : null,
-        'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : null,
+        'name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên.' : too_long($d['name'], 100, 'Họ tên'),
+        'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : too_long($d['email'], 150, 'Email'),
         'phone' => $d['phone'] !== '' && !preg_match('/^0\d{9,10}$/', $d['phone']) ? 'Số điện thoại không hợp lệ.' : null,
         'password' => strlen($pass) < 6 ? 'Mật khẩu phải có ít nhất 6 ký tự.' : null,
         'password_confirmation' => $pass !== (string)in('password_confirmation', '') ? 'Mật khẩu nhập lại không khớp.' : null,
@@ -71,7 +71,8 @@ $r->put('/account', function () {
     $name = (string)in('name', '');
     $phone = (string)in('phone', '');
     validate([
-        'name' => mb_strlen($name) < 2 ? 'Vui lòng nhập họ tên.' : null,
+        'name' => mb_strlen($name) < 2 ? 'Vui lòng nhập họ tên.' : too_long($name, 100, 'Họ tên'),
+        'address' => too_long((string)in('address', ''), 255, 'Địa chỉ'),
         'phone' => $phone !== '' && !preg_match('/^0\d{9,10}$/', $phone) ? 'Số điện thoại không hợp lệ.' : null,
     ]);
     db()->prepare('UPDATE users SET name = ?, phone = ?, address = ? WHERE id = ?')->execute([$name, $phone ?: null, in('address') ?: null, $u['id']]);
@@ -111,7 +112,7 @@ $r->get('/cart', function () {
 $r->post('/cart/items', function () {
     api_cart_auth();
     $p = api_cart_product((int)in('product_id'));
-    $qty = max(1, (int)in('quantity', 1));
+    $qty = in_int('quantity', 'Số lượng', 1, 1000000, 1);
     if ($p['stock'] <= 0) fail('Sản phẩm đã hết hàng.', 409);
     $current = cart()[$p['id']] ?? 0;
     $msg = 'Đã thêm "' . $p['name'] . '" vào giỏ hàng.';
@@ -127,7 +128,7 @@ $r->put('/cart/items/{id}', function ($a) {
     api_cart_auth();
     $p = api_cart_product((int)$a['id']);
     if (!isset(cart()[$p['id']])) fail('Sản phẩm không có trong giỏ hàng.', 404);
-    $qty = max(0, (int)in('quantity', 1));
+    $qty = in_int('quantity', 'Số lượng', 0, 1000000);
     $msg = null;
     if ($qty > $p['stock']) { $qty = (int)$p['stock']; $msg = 'Chỉ còn ' . $p['stock'] . ' sản phẩm trong kho.'; }
     cart_set((int)$p['id'], $qty);
@@ -216,7 +217,13 @@ $r->get('/orders/{code}', function ($a) {
 
 $r->post('/orders', function () {
     $u = auth_user();
-    $sum = cart_summary();
+    $before = cart();
+    $sum = cart_summary(); // tự bớt số lượng nếu kho không đủ, nên phải so lại với giỏ ban đầu
+    if ($before != cart()) fail('Có sản phẩm trong giỏ không còn đủ hàng nên giỏ đã được cập nhật. Vui lòng kiểm tra lại giỏ hàng.', 409);
+    if ($sum['items'] && $sum['couponError']) {
+        unset($_SESSION['coupon']);
+        fail($sum['couponError'] . ' Mã đã được gỡ khỏi giỏ, vui lòng kiểm tra lại tổng tiền.', 409);
+    }
     if (!$sum['items']) fail('Giỏ hàng trống, hãy chọn sản phẩm trước khi đặt hàng.', 422);
     $d = [
         'name' => (string)in('customer_name', ''), 'phone' => (string)in('phone', ''), 'email' => (string)in('email', ''),
@@ -224,10 +231,10 @@ $r->post('/orders', function () {
         'payment' => 'cod', // Chỉ hỗ trợ thanh toán khi nhận hàng
     ];
     validate([
-        'customer_name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên người nhận.' : null,
+        'customer_name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên người nhận.' : too_long($d['name'], 100, 'Họ tên người nhận'),
         'phone' => !preg_match('/^0\d{9,10}$/', $d['phone']) ? 'Số điện thoại không hợp lệ (VD: 0912345678).' : null,
-        'email' => $d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : null,
-        'address' => mb_strlen($d['address']) < 8 ? 'Vui lòng nhập địa chỉ giao hàng đầy đủ.' : null,
+        'email' => $d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : too_long($d['email'], 150, 'Email'),
+        'address' => mb_strlen($d['address']) < 8 ? 'Vui lòng nhập địa chỉ giao hàng đầy đủ.' : too_long($d['address'], 255, 'Địa chỉ giao hàng'),
     ]);
 
     $pdo = db();
@@ -276,9 +283,13 @@ $r->post('/orders', function () {
 
 $r->post('/orders/{code}/cancel', function ($a) {
     $o = api_my_order($a['code']);
-    if ($o['status'] === 'cancelled') fail('Đơn hàng này đã được huỷ trước đó.', 409);
-    if ($o['status'] !== 'pending') fail('Đơn hàng đã được xác nhận, không thể huỷ. Vui lòng liên hệ hotline.', 409);
-    cancel_order((int)$o['id']);
+    api_transaction(function () use ($o) {
+        // Khoá dòng rồi mới kiểm tra, để không huỷ nhầm đơn vừa được nhân viên xác nhận
+        $status = find_or_404('SELECT status FROM orders WHERE id = ? FOR UPDATE', [$o['id']], 'Không tìm thấy đơn hàng.')['status'];
+        if ($status === 'cancelled') fail('Đơn hàng này đã được huỷ trước đó.', 409);
+        if ($status !== 'pending') fail('Đơn hàng đã được xác nhận, không thể huỷ. Vui lòng liên hệ hotline.', 409);
+        cancel_order((int)$o['id']);
+    });
     ok(order_json(api_my_order($a['code'])), 'Đã huỷ đơn hàng ' . $o['code'] . '.');
 }, 'Huỷ đơn hàng (chỉ khi đang chờ xác nhận) – hoàn kho tự động', 'user');
 

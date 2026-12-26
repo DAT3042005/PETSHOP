@@ -8,6 +8,7 @@ $groupNames = [
     'products' => 'Sản phẩm', 'categories' => 'Danh mục', 'brands' => 'Thương hiệu', 'home' => 'Trang chủ', 'coupons' => 'Mã giảm giá',
     'contacts' => 'Liên hệ', 'auth' => 'Xác thực', 'account' => 'Tài khoản', 'cart' => 'Giỏ hàng', 'wishlist' => 'Yêu thích',
     'orders' => 'Đơn hàng (khách)', 'admin' => 'Quản trị', 'staff' => 'Nhân viên', '' => 'Chung',
+    'shop' => 'Cửa hàng', 'search' => 'Tìm kiếm', 'filters' => 'Bộ lọc', 'compare' => 'So sánh', 'reports' => 'Báo cáo', 'inventory' => 'Kho hàng',
 ];
 foreach ($routes as $r) {
     $seg = explode('/', trim(substr($r['path'], 4), '/'));
@@ -109,10 +110,12 @@ include __DIR__ . '/thanh_phan/dau_trang.php';
             'POST /admin/coupons': { code: 'HELLO20', type: 'percent', value: 20, min_order: 200000, max_uses: 50, expires_at: '2027-12-31' },
             'PATCH /admin/reviews/{id}': { status: false },
             'PATCH /admin/contacts/{id}': { is_read: true },
+            'PATCH /orders/{code}': { phone: '0912345678', address: '12 Lê Lợi, Quận 1, TP.HCM' },
+            'POST /admin/inventory': { mode: 'add', items: [{ product_id: 1, quantity: 10 }, { product_id: 2, quantity: 5 }] },
         };
         document.querySelectorAll('.api-row').forEach(tr => tr.addEventListener('click', () => {
             f.method.value = tr.dataset.method;
-            f.path.value = tr.dataset.path.replace('{id}', '1').replace('{key}', '21').replace('{code}', 'PINKPAW10');
+            f.path.value = tr.dataset.path.replace('{id}', '1').replace('{key}', '21').replace('{code}', tr.dataset.path.startsWith('/orders') ? 'PP2412003' : 'PINKPAW10');
             const s = samples[tr.dataset.method + ' ' + tr.dataset.path];
             f.body.value = s ? JSON.stringify(s, null, 2) : '';
             f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

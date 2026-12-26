@@ -107,7 +107,7 @@ curl -s -i -X POST -H "Content-Type: application/json" -d '{"a":1}' -c cookie-kh
 ### A. Xem dữ liệu, không cần đăng nhập (GET)
 
 ```bash
-# 1. Danh sách toàn bộ API (66 endpoint)
+# 1. Danh sách toàn bộ API (84 endpoint)
 curl -s http://localhost/PETSHOP/api/
 
 # 2. Danh sách sản phẩm, mỗi trang 3 sản phẩm
@@ -228,13 +228,58 @@ curl -s -b cookie-admin.txt http://localhost/PETSHOP/api/admin/customers
 curl -s -b cookie-admin.txt -X POST -H "Content-Type: application/json" http://localhost/PETSHOP/api/auth/logout
 ```
 
+### E. Các API bổ sung (14 API, file `api/routes/extra.php`)
+
+| Phương thức | Đường dẫn | Công dụng | Quyền |
+|---|---|---|---|
+| GET | `/shop` | Thông tin cửa hàng, phí giao hàng | Công khai |
+| GET | `/search/suggest` | Gợi ý khi gõ tìm kiếm | Công khai |
+| GET | `/filters` | Khoảng giá, danh mục, thương hiệu cho bộ lọc | Công khai |
+| GET | `/compare` | So sánh 2–4 sản phẩm | Công khai |
+| GET | `/brands/{key}` | Chi tiết thương hiệu | Công khai |
+| GET | `/account/reviews` | Các đánh giá tôi đã viết | Đăng nhập |
+| DELETE | `/account/reviews/{id}` | Xoá đánh giá của mình | Đăng nhập |
+| GET | `/account/contacts` | Các liên hệ tôi đã gửi | Đăng nhập |
+| GET | `/orders/{code}/tracking` | Tiến trình đơn hàng | Đăng nhập |
+| PATCH | `/orders/{code}` | Sửa thông tin nhận hàng khi đơn chờ xác nhận | Đăng nhập |
+| GET | `/admin/reports/revenue` | Doanh thu theo ngày / tháng | Nhân viên |
+| GET | `/admin/reports/products` | Sản phẩm bán ra theo khoảng ngày | Nhân viên |
+| GET | `/admin/reports/inventory` | Tồn kho, giá trị kho, hàng sắp hết | Nhân viên |
+| POST | `/admin/inventory` | Nhập kho / kiểm kê nhiều sản phẩm một lần | Nhân viên |
+
+**Xử lý đầu vào và đầu ra** nằm trong `api/validate.php`:
+
+- **Đầu vào** (`input_check()`): kiểm tra bắt buộc nhập, kiểu, độ dài, khoảng giá trị. Sai thì trả `422` kèm `errors` của **tất cả** các trường sai.
+- **Đầu ra** (`out_row()`): ép đúng kiểu (số là số, đúng/sai là `true`/`false`) và chỉ trả những trường đã khai báo.
+
+```bash
+# 1. Đầu vào đúng
+curl -s "http://localhost/PETSHOP/api/search/suggest?q=royal&limit=3"
+curl -s "http://localhost/PETSHOP/api/compare?ids=1,2,3"
+
+# 2. Đầu vào sai → 422 (từ khoá quá ngắn, limit không phải số)
+curl -s -i "http://localhost/PETSHOP/api/search/suggest?q=a&limit=abc"
+
+# 3. Khách: theo dõi đơn, sửa địa chỉ (cần đăng nhập ở phần C)
+#    Đơn ở phần C đã huỷ nên không sửa được nữa: làm lại C.3 và C.7 để có đơn mới, rồi thay MA_DON
+curl -s -b cookie-khach.txt http://localhost/PETSHOP/api/orders/MA_DON/tracking
+curl -s -b cookie-khach.txt -X PATCH -H "Content-Type: application/json" -d '{"address":"99 Tran Phu, Tra Vinh"}' http://localhost/PETSHOP/api/orders/MA_DON
+
+# 4. Quản trị: báo cáo và nhập kho (cần đăng nhập ở phần D)
+curl -s -b cookie-admin.txt "http://localhost/PETSHOP/api/admin/reports/revenue?group=month"
+curl -s -b cookie-admin.txt -H "Content-Type: application/json" -d '{"mode":"add","items":[{"product_id":1,"quantity":10},{"product_id":2,"quantity":5}]}' http://localhost/PETSHOP/api/admin/inventory
+
+# 5. Nhập kho sai → 422, báo rõ dòng nào sai, không lưu dòng nào
+curl -s -i -b cookie-admin.txt -H "Content-Type: application/json" -d '{"mode":"add","items":[{"product_id":1,"quantity":-5}]}' http://localhost/PETSHOP/api/admin/inventory
+```
+
 > Mẹo khi demo: chạy một lệnh bằng terminal (ví dụ đổi trạng thái đơn), rồi mở trang quản trị trên trình duyệt và tải lại. Thầy sẽ thấy dữ liệu thay đổi theo đúng lệnh vừa chạy.
 
 ---
 
 ## Phần 6. Xem tất cả API
 
-- Gõ `curl -s http://localhost/PETSHOP/api/` để xem danh sách 66 API kèm mô tả và dữ liệu cần gửi.
+- Gõ `curl -s http://localhost/PETSHOP/api/` để xem danh sách 84 API kèm mô tả và dữ liệu cần gửi.
 - Hoặc mở trên trình duyệt: http://localhost/PETSHOP/tai_lieu_api.php
 
 ---
@@ -264,6 +309,8 @@ api/lib.php          → hàm ok() / fail() trả JSON + mã trạng thái về 
 | `api/routes/catalog.php` | API công khai: sản phẩm, danh mục, thương hiệu, đánh giá, mã giảm giá, liên hệ |
 | `api/routes/customer.php` | API khách hàng: đăng nhập/đăng ký, tài khoản, giỏ hàng, yêu thích, đơn hàng |
 | `api/routes/admin.php` | API quản trị: thống kê, quản lý sản phẩm, danh mục, thương hiệu, đơn, khách, mã giảm giá, đánh giá, liên hệ |
+| `api/routes/extra.php` | API bổ sung: gợi ý tìm kiếm, bộ lọc, so sánh, theo dõi đơn, báo cáo, nhập kho |
+| `api/validate.php` | Kiểm tra dữ liệu đầu vào, chuẩn hoá dữ liệu đầu ra |
 | `tai_nguyen/js/main.js` | Phía trình duyệt: đối tượng `API` dùng `fetch()` để gọi các API trên |
 
 ---

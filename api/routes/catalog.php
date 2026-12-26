@@ -96,9 +96,8 @@ $r->get('/products/{key}/reviews', function ($p) {
 $r->post('/products/{key}/reviews', function ($p) {
     $u = auth_user();
     $prod = api_find_product($p['key']);
-    $rating = (int)in('rating');
+    $rating = in_int('rating', 'Số sao', 1, 5);
     $comment = mb_substr((string)in('comment', ''), 0, 1000);
-    validate(['rating' => $rating < 1 || $rating > 5 ? 'Vui lòng chọn từ 1 đến 5 sao.' : null]);
     $st = db()->prepare("SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.user_id = ? AND i.product_id = ? AND o.status = 'completed' LIMIT 1");
     $st->execute([$u['id'], $prod['id']]);
     if (!$st->fetchColumn()) fail('Bạn chỉ có thể đánh giá sản phẩm đã mua và nhận hàng thành công.', 403);
@@ -163,8 +162,9 @@ $r->get('/coupons/{code}', function ($p) {
 $r->post('/contacts', function () {
     $d = ['name' => (string)in('name', ''), 'email' => (string)in('email', ''), 'phone' => (string)in('phone', ''), 'message' => (string)in('message', '')];
     validate([
-        'name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên.' : null,
-        'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : null,
+        'name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên.' : too_long($d['name'], 100, 'Họ tên'),
+        'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : too_long($d['email'], 150, 'Email'),
+        'phone' => too_long($d['phone'], 20, 'Số điện thoại'),
         'message' => mb_strlen($d['message']) < 10 ? 'Nội dung tối thiểu 10 ký tự.' : null,
     ]);
     // Nếu khách đã đăng nhập thì lưu lại người gửi (khách vãng lai: user_id = NULL)

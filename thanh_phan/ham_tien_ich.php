@@ -335,11 +335,12 @@ function payment_label(string $m): string
     return $m === 'bank' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)';
 }
 
-/** Huỷ đơn & hoàn kho */
+/** Huỷ đơn & hoàn kho (dùng luôn giao dịch đang mở nếu có) */
 function cancel_order(int $orderId): void
 {
     $pdo = db();
-    $pdo->beginTransaction();
+    $own = !$pdo->inTransaction();
+    if ($own) $pdo->beginTransaction();
     $st = $pdo->prepare('SELECT status, coupon_code FROM orders WHERE id = ? FOR UPDATE');
     $st->execute([$orderId]);
     $order = $st->fetch();
@@ -355,7 +356,7 @@ function cancel_order(int $orderId): void
         }
         $pdo->prepare("UPDATE orders SET status = 'cancelled', updated_at = NOW() WHERE id = ?")->execute([$orderId]);
     }
-    $pdo->commit();
+    if ($own) $pdo->commit();
 }
 
 // ================= Phân trang =================

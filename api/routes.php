@@ -1,6 +1,7 @@
 <?php
 // Khai báo toàn bộ endpoint của REST API
 require_once __DIR__ . '/lib.php';
+require_once __DIR__ . '/validate.php';
 
 function build_router(): Router
 {
@@ -10,5 +11,6 @@ function build_router(): Router
     require __DIR__ . '/routes/catalog.php';
     require __DIR__ . '/routes/customer.php';
     require __DIR__ . '/routes/admin.php';
+    require __DIR__ . '/routes/extra.php';
     return $r;
 }

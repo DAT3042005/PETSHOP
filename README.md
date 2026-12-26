@@ -2,9 +2,9 @@
 
 Website bán thức ăn cho chó mèo, tông màu trắng – hồng nhạt. Có đầy đủ chức năng cho **khách hàng** (xem, tìm, mua hàng, theo dõi đơn) và **quản lý cửa hàng** (sản phẩm, đơn hàng, khách hàng, mã giảm giá...).
 
-Toàn bộ dữ liệu được trao đổi qua **REST API** (66 endpoint): các trang PHP chỉ dựng khung giao diện, còn JavaScript gọi API để lấy và gửi dữ liệu.
+Toàn bộ dữ liệu được trao đổi qua **REST API** (84 endpoint): các trang PHP chỉ dựng khung giao diện, còn JavaScript gọi API để lấy và gửi dữ liệu.
 
-- **Công nghệ:** PHP 8, MySQL/MariaDB (PDO), HTML/CSS, JavaScript thuần (không dùng framework).
+- **Công nghệ:** PHP 8.1+, MySQL/MariaDB (PDO), HTML/CSS, JavaScript thuần (không dùng framework).
 - **Môi trường chạy:** XAMPP (Apache + MySQL).
 
 ---
@@ -12,7 +12,7 @@ Toàn bộ dữ liệu được trao đổi qua **REST API** (66 endpoint): các
 ## 1. Cài đặt trên XAMPP
 
 ### Yêu cầu
-- XAMPP có PHP **8.0 trở lên** (đã thử với XAMPP PHP 8.2).
+- XAMPP có PHP **8.1 trở lên** (đã thử với XAMPP PHP 8.2).
 - Apache bật `mod_rewrite` (XAMPP mặc định đã bật).
 
 ### Các bước
@@ -165,6 +165,8 @@ Vào thẳng trang web http://localhost/PETSHOP/, bấm **Đăng nhập** và d�
 | Giỏ hàng | `GET /cart`, `POST /cart/items`, `PUT /cart/items/{id}`, `DELETE /cart/items/{id}`, `POST /cart/coupon` | Đăng nhập |
 | Đơn hàng | `POST /orders`, `GET /orders`, `POST /orders/{code}/cancel` | Đăng nhập |
 | Yêu thích, tài khoản | `GET /wishlist`, `PUT /account`, `PUT /account/password` | Đăng nhập |
+| Tìm kiếm, bộ lọc, so sánh | `GET /search/suggest?q=royal`, `GET /filters?pet=cat`, `GET /compare?ids=1,2` | Công khai |
+| Báo cáo, kho | `GET /admin/reports/revenue?group=month`, `POST /admin/inventory` | Nhân viên |
 | Quản trị | `GET /admin/stats`, `POST /admin/products`, `PATCH /admin/orders/{id}`... | Admin |
 
 ### Thử bằng curl
@@ -196,8 +198,9 @@ PETSHOP/
 ├── api/
 │   ├── index.php               Điểm vào của API (mọi request /api/* đi qua đây)
 │   ├── lib.php                 Router, hàm trả JSON, kiểm tra dữ liệu, xác thực
+│   ├── validate.php            Kiểm tra dữ liệu đầu vào, chuẩn hoá dữ liệu đầu ra
 │   ├── routes.php              Đăng ký các route
-│   └── routes/                 catalog.php (sản phẩm), customer.php (khách), admin.php (quản trị)
+│   └── routes/                 catalog.php (sản phẩm), customer.php (khách), admin.php (quản trị), extra.php (API bổ sung)
 ├── tai_nguyen/
 │   ├── css/style.css           Giao diện
 │   ├── hinh_anh/               Logo, ảnh mặc định
