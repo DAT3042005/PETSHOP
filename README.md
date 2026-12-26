@@ -2,9 +2,9 @@
 
 Website bán thức ăn cho chó mèo, tông màu trắng – hồng nhạt. Có đầy đủ chức năng cho **khách hàng** (xem, tìm, mua hàng, theo dõi đơn) và **quản lý cửa hàng** (sản phẩm, đơn hàng, khách hàng, mã giảm giá...).
 
-Toàn bộ dữ liệu được trao đổi qua **REST API** (66 endpoint): các trang PHP chỉ dựng khung giao diện, còn JavaScript gọi API để lấy và gửi dữ liệu.
+Toàn bộ dữ liệu được trao đổi qua **REST API** (93 endpoint): các trang PHP chỉ dựng khung giao diện, còn JavaScript gọi API để lấy và gửi dữ liệu.
 
-- **Công nghệ:** PHP 8, MySQL/MariaDB (PDO), HTML/CSS, JavaScript thuần (không dùng framework).
+- **Công nghệ:** PHP 8.1+, MySQL/MariaDB (PDO), HTML/CSS, JavaScript thuần (không dùng framework).
 - **Môi trường chạy:** XAMPP (Apache + MySQL).
 
 ---
@@ -12,7 +12,7 @@ Toàn bộ dữ liệu được trao đổi qua **REST API** (66 endpoint): các
 ## 1. Cài đặt trên XAMPP
 
 ### Yêu cầu
-- XAMPP có PHP **8.0 trở lên** (đã thử với XAMPP PHP 8.2).
+- XAMPP có PHP **8.1 trở lên** (đã thử với XAMPP PHP 8.2).
 - Apache bật `mod_rewrite` (XAMPP mặc định đã bật).
 
 ### Các bước
@@ -28,6 +28,8 @@ Toàn bộ dữ liệu được trao đổi qua **REST API** (66 endpoint): các
    rồi bấm nút xác nhận. Trang này sẽ tạo database `pinkpaw_petshop` cùng dữ liệu mẫu (36 sản phẩm, danh mục, thương hiệu, tài khoản, đơn hàng mẫu).
 
    > Cách khác: vào phpMyAdmin → tab **Import** → chọn file `co_so_du_lieu/petshop.sql`.
+
+   > **Máy đã cài từ trước** và muốn giữ dữ liệu cũ: vào phpMyAdmin → **Import** → chọn file `co_so_du_lieu/cap_nhat_lich_su_don.sql`. File này chỉ thêm bảng lịch sử trạng thái đơn. Thiếu bảng này thì không đặt hàng được.
 
 4. **Mở website:**
    - Trang khách hàng: http://localhost/PETSHOP/
@@ -164,7 +166,11 @@ Vào thẳng trang web http://localhost/PETSHOP/, bấm **Đăng nhập** và d�
 | Xác thực | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Công khai |
 | Giỏ hàng | `GET /cart`, `POST /cart/items`, `PUT /cart/items/{id}`, `DELETE /cart/items/{id}`, `POST /cart/coupon` | Đăng nhập |
 | Đơn hàng | `POST /orders`, `GET /orders`, `POST /orders/{code}/cancel` | Đăng nhập |
-| Yêu thích, tài khoản | `GET /wishlist`, `PUT /account`, `PUT /account/password` | Đăng nhập |
+| Yêu thích, tài khoản | `GET /wishlist`, `POST /wishlist/to-cart`, `PUT /account`, `PUT /account/password` | Đăng nhập |
+| Mã giảm giá | `GET /coupons` (các mã đang dùng được), `GET /coupons/{code}` | Công khai |
+| Tìm kiếm, bộ lọc, so sánh | `GET /search/suggest?q=royal`, `GET /filters?pet=cat`, `GET /compare?ids=1,2` | Công khai |
+| Đơn hàng (quản trị) | `PATCH /admin/orders` (nhiều đơn), `GET /admin/orders/{id}/history`, `GET /admin/orders/export` | Nhân viên |
+| Báo cáo, kho | `GET /admin/reports/revenue?group=month`, `POST /admin/inventory` | Nhân viên |
 | Quản trị | `GET /admin/stats`, `POST /admin/products`, `PATCH /admin/orders/{id}`... | Admin |
 
 ### Thử bằng curl
@@ -196,8 +202,9 @@ PETSHOP/
 ├── api/
 │   ├── index.php               Điểm vào của API (mọi request /api/* đi qua đây)
 │   ├── lib.php                 Router, hàm trả JSON, kiểm tra dữ liệu, xác thực
+│   ├── validate.php            Kiểm tra dữ liệu đầu vào, chuẩn hoá dữ liệu đầu ra
 │   ├── routes.php              Đăng ký các route
-│   └── routes/                 catalog.php (sản phẩm), customer.php (khách), admin.php (quản trị)
+│   └── routes/                 catalog.php (sản phẩm), customer.php (khách), admin.php (quản trị), extra.php (API bổ sung)
 ├── tai_nguyen/
 │   ├── css/style.css           Giao diện
 │   ├── hinh_anh/               Logo, ảnh mặc định
@@ -205,7 +212,7 @@ PETSHOP/
 │   └── js/main.js              Hàm gọi API dùng chung + js/trang/ cho từng trang
 ├── thanh_phan/                 Khởi tạo, hàm dùng chung, đầu trang/chân trang
 ├── cau_hinh/cau_hinh.php       Cấu hình database và cửa hàng
-├── co_so_du_lieu/petshop.sql   Cấu trúc và dữ liệu mẫu
+├── co_so_du_lieu/petshop.sql   Cấu trúc và dữ liệu mẫu (kèm cap_nhat_lich_su_don.sql cho máy đã cài từ trước)
 ├── anh_tai_len/san_pham/       Ảnh sản phẩm
 ├── cai_dat.php                 Tạo / khôi phục database
 └── tai_lieu_api.php            Trang tài liệu API
@@ -219,6 +226,7 @@ PETSHOP/
 |---|---|
 | Lỗi kết nối database | Kiểm tra MySQL đã chạy trong XAMPP chưa và thông tin trong `cau_hinh/cau_hinh.php` |
 | Vào `/api/...` báo **404 Not Found** của Apache | Kiểm tra `mod_rewrite` đã bật và `AllowOverride All` cho thư mục `htdocs` trong `httpd.conf` |
+| Đặt hàng báo **Lỗi máy chủ** sau khi tải code mới | Database cũ thiếu bảng lịch sử đơn: Import `co_so_du_lieu/cap_nhat_lich_su_don.sql` trong phpMyAdmin |
 | Trang trống, không hiện sản phẩm | Chưa chạy `cai_dat.php`, hoặc bấm `Ctrl + F5` để tải lại JavaScript mới |
 | Không tải được ảnh sản phẩm lên | Ảnh phải là JPG / PNG / WEBP / GIF và nhỏ hơn 5MB; thư mục `anh_tai_len/san_pham/` cần có quyền ghi |
 | Bấm "Thêm vào giỏ" bị chuyển sang trang đăng nhập | Đúng thiết kế: phải đăng nhập mới mua được hàng |

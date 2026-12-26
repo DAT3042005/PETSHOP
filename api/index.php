@@ -1,6 +1,7 @@
 <?php
 // Điểm vào duy nhất của REST API: /PETSHOP/api/...
 define('API_MODE', true);
+ini_set('display_errors', '0'); // cảnh báo PHP chỉ ghi vào nhật ký, không chen vào JSON
 require_once __DIR__ . '/../thanh_phan/khoi_tao.php';
 require_once __DIR__ . '/routes.php';
 
@@ -32,5 +33,5 @@ try {
     json_out(['success' => false, 'message' => $e->getMessage(), 'errors' => $e->errors ?: null], $e->status);
 } catch (Throwable $e) {
     error_log('[API] ' . $e);
-    json_out(['success' => false, 'message' => 'Lỗi máy chủ: ' . $e->getMessage()], 500);
+    json_out(['success' => false, 'message' => 'Lỗi máy chủ, vui lòng thử lại sau.'], 500);
 }

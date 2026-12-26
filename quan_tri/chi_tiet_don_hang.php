@@ -5,12 +5,12 @@ include __DIR__ . '/_dau_trang.php';
 ?>
 <div id="order-root" data-id="<?= $id ?>"><div class="loading">Đang tải đơn hàng...</div></div>
 <script>
-    // GET /api/admin/orders/{id}  ·  PATCH /api/admin/orders/{id}
+    // GET /api/admin/orders/{id}  ·  GET /api/admin/orders/{id}/history  ·   PATCH /api/admin/orders/{id}
     document.addEventListener('DOMContentLoaded', () => {
         const root = document.getElementById('order-root');
         const id = root.dataset.id;
 
-        function render(o, statuses) {
+        function render(o, statuses, history) {
             document.querySelector('.admin-top h1').textContent = 'Đơn hàng ' + o.code;
             const cancelled = o.status === 'cancelled';
             root.innerHTML = `
@@ -56,6 +56,9 @@ include __DIR__ . '/_dau_trang.php';
                             </select></div>
                         <button class="btn btn-block">Lưu thay đổi</button>
                     </form>
+                    <div class="card"><div class="card-title">Lịch sử đơn hàng</div>
+                        ${history.map(h => `<div class="flex-between mb-2"><div>${statusBadge(h.new_status)}<br><small class="muted">${h.changed_by ? esc(h.changed_by.name) : 'Không rõ người đổi'}</small></div>
+                            <small class="muted">${fmtDate(h.created_at)}</small></div>`).join('') || '<p class="muted mb-0">Chưa có dữ liệu.</p>'}</div>
                     ${o.customer ? `<div class="card"><div class="card-title">Khách hàng</div>
                         <div class="flex"><div class="avatar">${esc(o.customer.name[0])}</div><div><b>${esc(o.customer.name)}</b><br><small class="muted">${esc(o.customer.email)}</small></div></div>
                         <p class="muted mt-2 mb-0">Đã đặt ${o.customer.order_count} đơn hàng · <a class="text-pink" href="${url('quan_tri/don_hang.php?q=' + encodeURIComponent(o.customer.phone || o.customer.name))}">Xem các đơn</a></p></div>` : ''}
@@ -73,7 +76,10 @@ include __DIR__ . '/_dau_trang.php';
         }
 
         async function load() {
-            try { const r = await API.get('/admin/orders/' + id); render(r.data, r.statuses); }
+            try {
+                const [r, h] = await Promise.all([API.get('/admin/orders/' + id), API.get('/admin/orders/' + id + '/history')]);
+                render(r.data, r.statuses, h.data.items);
+            }
             catch (e) { root.innerHTML = emptyBox('box', 'Không tìm thấy đơn hàng', esc(e.message), `<a href="${url('quan_tri/don_hang.php')}" class="btn">Về danh sách</a>`); }
         }
         load();

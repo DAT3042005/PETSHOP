@@ -34,8 +34,9 @@ $curPage = basename($_SERVER['SCRIPT_NAME']);
         </a>
 
         <form class="search-box" action="<?= url('san_pham.php') ?>" method="get">
-            <input type="text" name="q" placeholder="Tìm thức ăn, pate, snack cho chó mèo..." value="<?= e($_GET['q'] ?? '') ?>">
+            <input type="text" name="q" placeholder="Tìm thức ăn, pate, snack cho chó mèo..." value="<?= e($_GET['q'] ?? '') ?>" autocomplete="off">
             <button type="submit" aria-label="Tìm kiếm"><?= icon('search', 18) ?></button>
+            <div class="search-suggest" data-suggest hidden></div>
         </form>
 
         <div class="header-actions">

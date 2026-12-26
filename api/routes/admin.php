@@ -65,6 +65,8 @@ $r->post('/admin/uploads', function () {
 
 // ================= Sản phẩm =================
 
+const API_MAX_PRICE = 1000000000;
+
 function api_product_payload(int $id = 0): array
 {
     $p = [
@@ -79,17 +81,23 @@ function api_product_payload(int $id = 0): array
     $isInt = fn($v) => is_int($v) || (is_string($v) && ctype_digit($v));
     $chkCat = db()->prepare('SELECT 1 FROM categories WHERE id = ?');
     $chkCat->execute([$p['category_id']]);
+    $chkBrand = db()->prepare('SELECT 1 FROM brands WHERE id = ?');
+    $chkBrand->execute([$p['brand_id']]);
     $chkSlug = db()->prepare('SELECT 1 FROM products WHERE slug = ? AND id <> ?');
     $chkSlug->execute([$p['slug'], $id]);
     validate([
-        'name' => mb_strlen($p['name']) < 3 ? 'Tên sản phẩm tối thiểu 3 ký tự.' : null,
-        'price' => !$isInt($p['price']) || (int)$p['price'] <= 0 ? 'Giá bán phải là số nguyên dương.' : null,
-        'sale_price' => $p['sale_price'] !== null && (!$isInt($p['sale_price']) || (int)$p['sale_price'] >= (int)$p['price']) ? 'Giá khuyến mãi phải nhỏ hơn giá gốc.' : null,
-        'stock' => !$isInt($p['stock']) ? 'Tồn kho phải là số nguyên ≥ 0.' : null,
+        'name' => mb_strlen($p['name']) < 3 ? 'Tên sản phẩm tối thiểu 3 ký tự.' : too_long($p['name'], 200, 'Tên sản phẩm'),
+        'price' => !$isInt($p['price']) || (int)$p['price'] <= 0 || (int)$p['price'] > API_MAX_PRICE ? 'Giá bán phải là số nguyên từ 1 đến 1 tỷ.' : null,
+        'sale_price' => $p['sale_price'] !== null && (!$isInt($p['sale_price']) || (int)$p['sale_price'] < 0 || (int)$p['sale_price'] >= (int)$p['price']) ? 'Giá khuyến mãi phải nhỏ hơn giá gốc.' : null,
+        'stock' => !$isInt($p['stock']) || (int)$p['stock'] < 0 || (int)$p['stock'] > 1000000 ? 'Tồn kho phải là số nguyên từ 0 đến 1000000.' : null,
         'pet_type' => !in_array($p['pet_type'], ['dog', 'cat'], true) ? 'Loại thú cưng không hợp lệ.' : null,
         'category_id' => !$chkCat->fetchColumn() ? 'Vui lòng chọn danh mục.' : null,
-        'slug' => $chkSlug->fetchColumn() ? 'Đường dẫn (slug) đã tồn tại.' : null,
-        'image' => $p['image'] === '' ? 'Vui lòng tải lên ảnh sản phẩm.' : null,
+        'brand_id' => $p['brand_id'] !== null && !$chkBrand->fetchColumn() ? 'Thương hiệu không tồn tại.' : null,
+        'short_desc' => too_long($p['short_desc'], 300, 'Mô tả ngắn'),
+        'description' => too_long($p['description'], 15000, 'Mô tả chi tiết'),
+        'weight' => too_long($p['weight'], 50, 'Khối lượng'),
+        'slug' => $chkSlug->fetchColumn() ? 'Đường dẫn (slug) đã tồn tại.' : too_long($p['slug'], 220, 'Đường dẫn (slug)'),
+        'image' => $p['image'] === '' ? 'Vui lòng tải lên ảnh sản phẩm.' : too_long($p['image'], 255, 'Đường dẫn ảnh'),
     ]);
     foreach (['price', 'stock'] as $k) $p[$k] = (int)$p[$k];
     if ($p['sale_price'] !== null) $p['sale_price'] = (int)$p['sale_price'];
@@ -125,18 +133,24 @@ $r->put('/admin/products/{id}', function ($a) {
 
 $r->patch('/admin/products/{id}', function ($a) {
     auth_staff();
-    $id = (int)api_find_product($a['id'], false)['id'];
+    $old = api_find_product($a['id'], false);
+    $id = (int)$old['id'];
     $set = [];
     $vals = [];
     foreach (['status', 'is_featured'] as $k) {
-        if (in($k) !== null) { $set[] = "$k = ?"; $vals[] = filter_var(in($k), FILTER_VALIDATE_BOOLEAN) ? 1 : 0; }
+        if (in($k) !== null) { $set[] = "$k = ?"; $vals[] = in_bool($k); }
     }
     if (in('stock') !== null) {
-        if (!ctype_digit((string)in('stock'))) fail('Tồn kho phải là số nguyên ≥ 0.', 422);
-        $set[] = 'stock = ?'; $vals[] = (int)in('stock');
+        $set[] = 'stock = ?'; $vals[] = in_int('stock', 'Tồn kho', 0, 1000000);
     }
-    if (in('price') !== null) { $set[] = 'price = ?'; $vals[] = max(1, (int)in('price')); }
-    if (array_key_exists('sale_price', body())) { $set[] = 'sale_price = ?'; $vals[] = in('sale_price') === null || in('sale_price') === '' ? null : (int)in('sale_price'); }
+    $price = (int)$old['price'];
+    $sale = $old['sale_price'] !== null ? (int)$old['sale_price'] : null;
+    if (in('price') !== null) { $price = in_int('price', 'Giá bán', 1, API_MAX_PRICE); $set[] = 'price = ?'; $vals[] = $price; }
+    if (array_key_exists('sale_price', body())) {
+        $sale = in('sale_price', '') === '' ? null : in_int('sale_price', 'Giá khuyến mãi', 0, API_MAX_PRICE);
+        $set[] = 'sale_price = ?'; $vals[] = $sale;
+    }
+    if ((in('price') !== null || in('sale_price') !== null) && $sale !== null && $sale >= $price) validate(['sale_price' => 'Giá khuyến mãi phải nhỏ hơn giá gốc.']);
     if (!$set) fail('Không có trường nào để cập nhật (status, is_featured, stock, price, sale_price).', 422);
     db()->prepare('UPDATE products SET ' . implode(', ', $set) . ' WHERE id = ?')->execute([...$vals, $id]);
     ok(product_json(api_find_product((string)$id, false)), 'Đã cập nhật sản phẩm.');
@@ -146,8 +160,8 @@ $r->delete('/admin/products/{id}', function ($a) {
     auth_staff();
     $p = api_find_product($a['id'], false);
     db()->prepare('DELETE FROM products WHERE id = ?')->execute([$p['id']]);
-    $used = db()->prepare('SELECT COUNT(*) FROM order_items WHERE image = ?');
-    $used->execute([$p['image']]);
+    $used = db()->prepare('SELECT (SELECT COUNT(*) FROM order_items WHERE image = ?) + (SELECT COUNT(*) FROM products WHERE image = ?)');
+    $used->execute([$p['image'], $p['image']]);
     if ($p['image'] && !$used->fetchColumn() && str_starts_with($p['image'], 'anh_tai_len/') && is_file(ROOT_PATH . '/' . $p['image'])) @unlink(ROOT_PATH . '/' . $p['image']);
     ok(null, 'Đã xoá sản phẩm.');
 }, 'Xoá sản phẩm', 'staff');
@@ -157,10 +171,13 @@ $r->delete('/admin/products/{id}', function ($a) {
 function api_category_payload(int $id = 0): array
 {
     $c = ['name' => (string)in('name', ''), 'slug' => slugify((string)(in('slug') ?: in('name', ''))),
-        'pet_type' => in_array(in('pet_type'), ['dog', 'cat', 'both'], true) ? in('pet_type') : 'both', 'description' => (string)in('description', '')];
+        'pet_type' => (string)in('pet_type', 'both'), 'description' => (string)in('description', '')];
     $chk = db()->prepare('SELECT 1 FROM categories WHERE slug = ? AND id <> ?');
     $chk->execute([$c['slug'], $id]);
-    validate(['name' => mb_strlen($c['name']) < 2 ? 'Tên danh mục tối thiểu 2 ký tự.' : null, 'slug' => $chk->fetchColumn() ? 'Slug đã tồn tại.' : null]);
+    validate(['name' => mb_strlen($c['name']) < 2 ? 'Tên danh mục tối thiểu 2 ký tự.' : too_long($c['name'], 100, 'Tên danh mục'),
+        'slug' => $chk->fetchColumn() ? 'Slug đã tồn tại.' : too_long($c['slug'], 120, 'Slug'),
+        'pet_type' => !in_array($c['pet_type'], ['dog', 'cat', 'both'], true) ? 'Loại thú cưng chỉ nhận: dog, cat, both.' : null,
+        'description' => too_long($c['description'], 255, 'Mô tả')]);
     return $c;
 }
 
@@ -197,7 +214,7 @@ function api_brand_payload(int $id = 0): array
     $slug = slugify($name);
     $chk = db()->prepare('SELECT 1 FROM brands WHERE slug = ? AND id <> ?');
     $chk->execute([$slug, $id]);
-    validate(['name' => mb_strlen($name) < 2 ? 'Tên thương hiệu tối thiểu 2 ký tự.' : ($chk->fetchColumn() ? 'Thương hiệu đã tồn tại.' : null)]);
+    validate(['name' => mb_strlen($name) < 2 ? 'Tên thương hiệu tối thiểu 2 ký tự.' : ($chk->fetchColumn() ? 'Thương hiệu đã tồn tại.' : too_long($name, 100, 'Tên thương hiệu'))]);
     return ['name' => $name, 'slug' => $slug];
 }
 
@@ -225,8 +242,9 @@ $r->delete('/admin/brands/{id}', function ($a) {
 
 // ================= Đơn hàng =================
 
-$r->get('/admin/orders', function () {
-    auth_staff();
+/** Điều kiện lọc đơn hàng từ query string, dùng chung cho danh sách và xuất file */
+function api_order_filter(): array
+{
     $where = ['1'];
     $params = [];
     if (isset(order_statuses()[qs('status', '')])) { $where[] = 'o.status = ?'; $params[] = qs('status'); }
@@ -234,7 +252,12 @@ $r->get('/admin/orders', function () {
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)qs('from'))) { $where[] = 'DATE(o.created_at) >= ?'; $params[] = qs('from'); }
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)qs('to'))) { $where[] = 'DATE(o.created_at) <= ?'; $params[] = qs('to'); }
     if ($uid = (int)qs('user_id', 0)) { $where[] = 'o.user_id = ?'; $params[] = $uid; }
-    $w = implode(' AND ', $where);
+    return [implode(' AND ', $where), $params];
+}
+
+$r->get('/admin/orders', function () {
+    auth_staff();
+    [$w, $params] = api_order_filter();
     $st = db()->prepare("SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders o WHERE $w");
     $st->execute($params);
     [$count, $sum] = $st->fetch(PDO::FETCH_NUM);
@@ -249,6 +272,35 @@ $r->get('/admin/orders', function () {
     ]);
 }, 'Danh sách đơn hàng. Lọc: status, q (mã/tên/SĐT), from, to (YYYY-MM-DD), user_id, page, limit', 'staff');
 
+/** Một ô CSV: ô bắt đầu bằng = + - @ bị Excel hiểu là công thức nên thêm dấu nháy; số điện thoại giữ được số 0 đầu */
+function csv_cell($v): string
+{
+    $s = (string)$v;
+    if (is_string($v) && preg_match('/^0\d+$/', $s)) $s = '="' . $s . '"';
+    elseif (is_string($v) && preg_match('/^[\s]*[=+\-@]/', $s)) $s = "'" . $s;
+    return '"' . str_replace('"', '""', $s) . '"';
+}
+
+// Phải khai báo trước /admin/orders/{id}, nếu không "export" sẽ bị hiểu là một id
+$r->get('/admin/orders/export', function () {
+    auth_staff();
+    [$w, $params] = api_order_filter();
+    $st = db()->prepare("SELECT o.*, (SELECT SUM(quantity) FROM order_items WHERE order_id = o.id) AS item_count FROM orders o WHERE $w ORDER BY o.created_at DESC, o.id DESC");
+    $st->execute($params);
+    header('Content-Type: text/csv; charset=utf-16le');
+    header('Content-Disposition: attachment; filename="don_hang_' . date('Ymd_His') . '.csv"');
+    // Ghi UTF-16 và ngăn cột bằng tab: Excel tách đúng cột và đọc đúng tiếng Việt dù máy cài dấu phân cách là , hay ;
+    echo "\xFF\xFE";
+    $line = fn(array $cells) => print(mb_convert_encoding(implode("\t", array_map('csv_cell', $cells)) . "\r\n", 'UTF-16LE', 'UTF-8'));
+    $line(['Mã đơn', 'Ngày đặt', 'Người nhận', 'Điện thoại', 'Email', 'Địa chỉ', 'Số lượng', 'Tạm tính', 'Giảm giá', 'Phí giao', 'Tổng tiền', 'Mã giảm giá', 'Thanh toán', 'Trạng thái', 'Ghi chú']);
+    foreach ($st as $o) {
+        $line([$o['code'], $o['created_at'], $o['customer_name'], $o['phone'], $o['email'], $o['address'], (int)$o['item_count'],
+            (int)$o['subtotal'], (int)$o['discount'], (int)$o['shipping_fee'], (int)$o['total'], $o['coupon_code'],
+            $o['payment_status'] === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán', order_statuses()[$o['status']] ?? $o['status'], $o['note']]);
+    }
+    exit;
+}, 'Xuất đơn hàng ra file CSV mở bằng Excel. Lọc giống danh sách đơn: status, q, from, to, user_id', 'staff');
+
 $r->get('/admin/orders/{id}', function ($a) {
     auth_staff();
     $o = find_or_404('SELECT * FROM orders WHERE id = ?', [(int)$a['id']], 'Không tìm thấy đơn hàng.');
@@ -261,23 +313,83 @@ $r->get('/admin/orders/{id}', function ($a) {
     ok($data, null, 200, ['statuses' => order_statuses()]);
 }, 'Chi tiết đơn hàng + thông tin khách', 'staff');
 
-$r->patch('/admin/orders/{id}', function ($a) {
+$r->get('/admin/orders/{id}/history', function ($a) {
     auth_staff();
-    $o = find_or_404('SELECT * FROM orders WHERE id = ?', [(int)$a['id']], 'Không tìm thấy đơn hàng.');
-    $new = (string)in('status', $o['status']);
-    $pay = in('payment_status', $o['payment_status']) === 'paid' ? 'paid' : 'unpaid';
+    $o = find_or_404('SELECT id, code, status FROM orders WHERE id = ?', [path_id($a['id'])], 'Không tìm thấy đơn hàng.');
+    $st = db()->prepare('SELECT h.*, u.name, u.role FROM order_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE h.order_id = ? ORDER BY h.id');
+    $st->execute([$o['id']]);
+    $labels = order_statuses();
+    ok(['order_id' => (int)$o['id'], 'code' => $o['code'], 'status' => $o['status'], 'items' => array_map(fn($h) => [
+        'id' => (int)$h['id'],
+        'old_status' => $h['old_status'], 'old_label' => $labels[$h['old_status']] ?? null,
+        'new_status' => $h['new_status'], 'new_label' => $labels[$h['new_status']],
+        'changed_by' => $h['changed_by'] ? ['id' => (int)$h['changed_by'], 'name' => $h['name'], 'role' => $h['role']] : null,
+        'created_at' => $h['created_at'],
+    ], $st->fetchAll())]);
+}, 'Lịch sử trạng thái đơn: đổi từ gì sang gì, ai đổi, lúc nào', 'staff');
+
+/** Đổi trạng thái và/hoặc thanh toán của một đơn (gọi bên trong giao dịch). Tham số null = giữ nguyên */
+function api_order_update(PDO $pdo, int $id, ?string $new, ?string $pay): void
+{
+    // Khoá dòng để không ghi đè khi khách huỷ đơn cùng lúc
+    $o = find_or_404('SELECT * FROM orders WHERE id = ? FOR UPDATE', [$id], "Không tìm thấy đơn hàng id $id.");
+    $new ??= $o['status'];
+    $pay ??= $o['payment_status'];
+    validate(['payment_status' => !in_array($pay, ['paid', 'unpaid'], true) ? 'Trạng thái thanh toán chỉ nhận: paid, unpaid.' : null]);
     if (!isset(order_statuses()[$new])) fail('Trạng thái không hợp lệ.', 422);
-    if ($o['status'] === 'cancelled' && $new !== 'cancelled') fail('Đơn hàng đã huỷ, không thể chuyển sang trạng thái khác.', 409);
+    if ($o['status'] === 'cancelled' && $new !== 'cancelled') fail('Đơn hàng ' . $o['code'] . ' đã huỷ, không thể chuyển sang trạng thái khác.', 409);
     if ($new === 'cancelled' && $o['status'] !== 'cancelled') {
-        cancel_order((int)$o['id']);
+        cancel_order($id);
     } elseif ($new !== $o['status']) {
         if ($new === 'completed' && $o['payment_method'] === 'cod') $pay = 'paid';
-        db()->prepare('UPDATE orders SET status = ?, updated_at = NOW() WHERE id = ?')->execute([$new, $o['id']]);
+        $pdo->prepare('UPDATE orders SET status = ?, updated_at = NOW() WHERE id = ?')->execute([$new, $id]);
+        log_order_status($id, $o['status'], $new);
     }
-    db()->prepare('UPDATE orders SET payment_status = ? WHERE id = ?')->execute([$pay, $o['id']]);
+    $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?')->execute([$pay, $id]);
+}
+
+$r->patch('/admin/orders/{id}', function ($a) {
+    auth_staff();
+    $new = in('status');
+    $pay = in('payment_status');
+    api_transaction(fn(PDO $pdo) => api_order_update($pdo, (int)$a['id'], $new === null ? null : (string)$new, $pay === null ? null : (string)$pay));
     $o = find_or_404('SELECT * FROM orders WHERE id = ?', [(int)$a['id']]);
     ok(order_json($o), 'Đã cập nhật đơn hàng ' . $o['code'] . '.');
 }, 'Cập nhật đơn: {status?, payment_status?: paid|unpaid}. Huỷ đơn sẽ hoàn kho.', 'staff');
+
+$r->patch('/admin/orders', function () {
+    auth_staff();
+    $d = input_check(body(), [
+        'status' => ['type' => 'enum', 'in' => array_keys(order_statuses()), 'label' => 'Trạng thái đơn'],
+        'payment_status' => ['type' => 'enum', 'in' => ['paid', 'unpaid'], 'label' => 'Trạng thái thanh toán'],
+    ]);
+    $ids = body()['ids'] ?? null;
+    validate([
+        'ids' => !is_array($ids) || !array_is_list($ids) || !$ids || count($ids) > 50 ? 'ids phải là danh sách 1–50 mã đơn.' : null,
+        'status' => $d['status'] === null && $d['payment_status'] === null ? 'Gửi ít nhất một trường: status, payment_status.' : null,
+    ]);
+    $errors = [];
+    foreach ($ids as $i => $v) {
+        [$ids[$i], $err] = input_value($v, ['type' => 'int', 'min' => 1, 'label' => 'Mã đơn']);
+        if ($err) $errors["ids.$i"] = 'Dòng ' . ($i + 1) . ": $err";
+    }
+    validate($errors);
+    $ids = array_values(array_unique($ids));
+    sort($ids); // khoá theo thứ tự id để hai người cập nhật cùng lúc không khoá chéo nhau
+    $marks = implode(',', array_fill(0, count($ids), '?'));
+
+    api_transaction(function (PDO $pdo) use ($ids, $d, $marks) {
+        $pdo->prepare("SELECT id FROM orders WHERE id IN ($marks) ORDER BY id FOR UPDATE")->execute($ids);
+        if ($d['status'] === 'cancelled') {
+            // Huỷ nhiều đơn sẽ hoàn kho nhiều sản phẩm: khoá trước tất cả theo thứ tự id
+            $pdo->prepare("SELECT id FROM products WHERE id IN (SELECT product_id FROM order_items WHERE order_id IN ($marks)) ORDER BY id FOR UPDATE")->execute($ids);
+        }
+        foreach ($ids as $id) api_order_update($pdo, $id, $d['status'], $d['payment_status']);
+    });
+    $st = db()->prepare("SELECT * FROM orders WHERE id IN ($marks) ORDER BY id");
+    $st->execute($ids);
+    ok(['updated' => count($ids), 'items' => array_map(fn($o) => order_json($o), $st->fetchAll())], 'Đã cập nhật ' . count($ids) . ' đơn hàng.');
+}, 'Cập nhật nhiều đơn một lúc: {ids: [1, 2], status?, payment_status?} – một đơn lỗi thì không đơn nào được lưu', 'staff');
 
 // ================= Khách hàng =================
 
@@ -310,9 +422,11 @@ $r->patch('/admin/customers/{id}', function ($a) {
     $me = auth_admin();
     $u = find_or_404('SELECT * FROM users WHERE id = ?', [(int)$a['id']], 'Không tìm thấy tài khoản.');
     if ((int)$u['id'] === (int)$me['id']) fail('Bạn không thể thay đổi quyền/trạng thái của chính mình.', 409);
-    if (in('status') !== null) db()->prepare('UPDATE users SET status = ? WHERE id = ?')->execute([filter_var(in('status'), FILTER_VALIDATE_BOOLEAN) ? 1 : 0, $u['id']]);
+    // Kiểm tra hết đầu vào rồi mới ghi, để không lưu dở dang
+    if (in('status') === null && in('role') === null) fail('Gửi ít nhất một trường: status, role.', 422);
+    if (in('role') !== null) validate(['role' => !in_array(in('role'), ['admin', 'staff', 'customer'], true) ? 'Quyền không hợp lệ.' : null]);
+    if (in('status') !== null) db()->prepare('UPDATE users SET status = ? WHERE id = ?')->execute([in_bool('status'), $u['id']]);
     if (in('role') !== null) {
-        if (!in_array(in('role'), ['admin', 'staff', 'customer'], true)) fail('Quyền không hợp lệ.', 422);
         db()->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([in('role'), $u['id']]);
     }
     $u = find_or_404('SELECT * FROM users WHERE id = ?', [(int)$a['id']]);
@@ -332,10 +446,13 @@ function api_coupon_payload(int $id = 0): array
 {
     $c = [
         'code' => strtoupper(preg_replace('/\s+/', '', (string)in('code', ''))),
-        'type' => in('type') === 'fixed' ? 'fixed' : 'percent',
-        'value' => (int)in('value', 0), 'min_order' => max(0, (int)in('min_order', 0)), 'max_uses' => max(0, (int)in('max_uses', 0)),
-        'expires_at' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)in('expires_at', '')) ? in('expires_at') : null,
-    ];
+    ] + input_check(body(), [
+        'type' => ['type' => 'enum', 'in' => ['percent', 'fixed'], 'default' => 'percent', 'label' => 'Loại giảm giá'],
+        'value' => ['type' => 'int', 'min' => 1, 'max' => API_MAX_PRICE, 'required' => true, 'label' => 'Giá trị giảm'],
+        'min_order' => ['type' => 'int', 'min' => 0, 'max' => API_MAX_PRICE, 'default' => 0, 'label' => 'Đơn tối thiểu'],
+        'max_uses' => ['type' => 'int', 'min' => 0, 'max' => 1000000, 'default' => 0, 'label' => 'Số lượt dùng'],
+        'expires_at' => ['type' => 'date', 'label' => 'Ngày hết hạn'],
+    ]);
     $chk = db()->prepare('SELECT 1 FROM coupons WHERE code = ? AND id <> ?');
     $chk->execute([$c['code'], $id]);
     validate([
@@ -349,6 +466,14 @@ $r->get('/admin/coupons', function () {
     auth_admin();
     ok(array_map('api_coupon_json', db()->query('SELECT * FROM coupons ORDER BY id DESC')->fetchAll()));
 }, 'Danh sách mã giảm giá', 'admin');
+
+$r->get('/admin/coupons/{id}', function ($a) {
+    auth_admin();
+    $c = find_or_404('SELECT * FROM coupons WHERE id = ?', [path_id($a['id'])], 'Không tìm thấy mã giảm giá.');
+    $st = db()->prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(discount), 0) AS total_discount FROM orders WHERE coupon_code = ? AND status <> 'cancelled'");
+    $st->execute([$c['code']]);
+    ok(api_coupon_json($c) + array_map('intval', $st->fetch()));
+}, 'Chi tiết mã giảm giá + số đơn đã dùng, tổng tiền đã giảm (không tính đơn huỷ)', 'admin');
 
 $r->post('/admin/coupons', function () {
     auth_admin();
@@ -368,7 +493,7 @@ $r->put('/admin/coupons/{id}', function ($a) {
 $r->patch('/admin/coupons/{id}', function ($a) {
     auth_admin();
     $id = (int)find_or_404('SELECT id FROM coupons WHERE id = ?', [(int)$a['id']], 'Không tìm thấy mã.')['id'];
-    db()->prepare('UPDATE coupons SET status = ? WHERE id = ?')->execute([filter_var(in('status'), FILTER_VALIDATE_BOOLEAN) ? 1 : 0, $id]);
+    db()->prepare('UPDATE coupons SET status = ? WHERE id = ?')->execute([in_bool('status'), $id]);
     ok(api_coupon_json(find_or_404('SELECT * FROM coupons WHERE id = ?', [$id])), 'Đã cập nhật trạng thái mã.');
 }, 'Bật/tắt mã: {status}', 'admin');
 
@@ -392,8 +517,8 @@ function api_staff_input(?int $id): array
     $d = ['name' => (string)in('name', ''), 'email' => mb_strtolower((string)in('email', '')), 'phone' => (string)in('phone', '')];
     $pass = (string)in('password', '');
     validate([
-        'name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên.' : null,
-        'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : null,
+        'name' => mb_strlen($d['name']) < 2 ? 'Vui lòng nhập họ tên.' : too_long($d['name'], 100, 'Họ tên'),
+        'email' => !filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Email không hợp lệ.' : too_long($d['email'], 150, 'Email'),
         'phone' => $d['phone'] !== '' && !preg_match('/^0\d{9,10}$/', $d['phone']) ? 'Số điện thoại không hợp lệ.' : null,
         'password' => ($id === null || $pass !== '') && strlen($pass) < 6 ? 'Mật khẩu phải có ít nhất 6 ký tự.' : null,
     ]);
@@ -408,6 +533,14 @@ $r->get('/admin/staff', function () {
     $rows = db()->query("SELECT * FROM users WHERE role = 'staff' ORDER BY id DESC")->fetchAll();
     ok(array_map('user_json', $rows));
 }, 'Danh sách nhân viên', 'admin');
+
+$r->get('/admin/staff/{id}', function ($a) {
+    auth_admin();
+    $u = api_staff_find(path_id($a['id']));
+    $st = db()->prepare('SELECT h.old_status, h.new_status, h.created_at, o.id AS order_id, o.code FROM order_status_history h JOIN orders o ON o.id = h.order_id WHERE h.changed_by = ? ORDER BY h.id DESC LIMIT 10');
+    $st->execute([$u['id']]);
+    ok(user_json($u) + ['recent_changes' => out_rows($st->fetchAll(), ['order_id' => 'int', 'code' => 'string', 'old_status' => 'string', 'new_status' => 'string', 'created_at' => 'string'])]);
+}, 'Chi tiết nhân viên + 10 lần đổi trạng thái đơn gần nhất', 'admin');
 
 $r->post('/admin/staff', function () {
     auth_admin();
@@ -429,7 +562,7 @@ $r->put('/admin/staff/{id}', function ($a) {
 $r->patch('/admin/staff/{id}', function ($a) {
     auth_admin();
     $u = api_staff_find($a['id']);
-    $on = filter_var(in('status'), FILTER_VALIDATE_BOOLEAN);
+    $on = in_bool('status');
     db()->prepare('UPDATE users SET status = ? WHERE id = ?')->execute([$on ? 1 : 0, $u['id']]);
     ok(user_json(api_staff_find($u['id'])), ($on ? 'Đã mở khoá ' : 'Đã khoá ') . 'tài khoản ' . $u['name'] . '.');
 }, 'Khoá/mở khoá nhân viên: {status: true|false}', 'admin');
@@ -456,7 +589,7 @@ $r->get('/admin/reviews', function () {
 $r->patch('/admin/reviews/{id}', function ($a) {
     auth_staff();
     find_or_404('SELECT id FROM reviews WHERE id = ?', [(int)$a['id']], 'Không tìm thấy đánh giá.');
-    db()->prepare('UPDATE reviews SET status = ? WHERE id = ?')->execute([filter_var(in('status'), FILTER_VALIDATE_BOOLEAN) ? 1 : 0, (int)$a['id']]);
+    db()->prepare('UPDATE reviews SET status = ? WHERE id = ?')->execute([in_bool('status'), (int)$a['id']]);
     ok(null, 'Đã cập nhật trạng thái hiển thị.');
 }, 'Ẩn/hiện đánh giá: {status}', 'staff');
 
@@ -476,10 +609,16 @@ $r->get('/admin/contacts', function () {
         'message' => $c['message'], 'is_read' => (bool)$c['is_read'], 'created_at' => $c['created_at']], $rows));
 }, 'Danh sách liên hệ của khách', 'staff');
 
+$r->get('/admin/contacts/{id}', function ($a) {
+    auth_staff();
+    $c = find_or_404('SELECT * FROM contacts WHERE id = ?', [path_id($a['id'])], 'Không tìm thấy liên hệ.');
+    ok(out_row($c, ['id' => 'int', 'user_id' => 'int', 'name' => 'string', 'email' => 'string', 'phone' => 'string', 'message' => 'string', 'is_read' => 'bool', 'created_at' => 'string']));
+}, 'Chi tiết một liên hệ (không tự đánh dấu đã đọc)', 'staff');
+
 $r->patch('/admin/contacts/{id}', function ($a) {
     auth_staff();
     find_or_404('SELECT id FROM contacts WHERE id = ?', [(int)$a['id']], 'Không tìm thấy liên hệ.');
-    db()->prepare('UPDATE contacts SET is_read = ? WHERE id = ?')->execute([filter_var(in('is_read'), FILTER_VALIDATE_BOOLEAN) ? 1 : 0, (int)$a['id']]);
+    db()->prepare('UPDATE contacts SET is_read = ? WHERE id = ?')->execute([in_bool('is_read'), (int)$a['id']]);
     ok(null, 'Đã cập nhật liên hệ.');
 }, 'Đánh dấu đã đọc/chưa đọc: {is_read}', 'staff');
 

@@ -1,4 +1,4 @@
-// Giỏ hàng: GET /api/cart, PUT/DELETE /api/cart/items/{id}, DELETE /api/cart, POST/DELETE /api/cart/coupon
+// Giỏ hàng: GET /api/cart, PUT/DELETE /api/cart/items/{id}, DELETE /api/cart, POST/DELETE /api/cart/coupon, GET /api/coupons
 (() => {
     const root = $('#cart-root');
 
@@ -44,14 +44,28 @@
                 <div class="summary-row"><span>Tạm tính</span><span>${money(c.subtotal)}</span></div>
                 ${c.coupon
                     ? `<div class="summary-row text-pink"><span>Mã <b>${esc(c.coupon.code)}</b> <button class="icon-btn" style="display:inline;padding:0 4px" data-remove-coupon title="Gỡ mã">✕</button></span><span>−${money(c.discount)}</span></div>`
-                    : `<form class="coupon-form" id="coupon-form"><input type="text" name="code" class="form-control" placeholder="Mã giảm giá" required><button class="btn btn-light">Áp dụng</button></form>`}
+                    : `<form class="coupon-form" id="coupon-form"><input type="text" name="code" class="form-control" placeholder="Mã giảm giá" required><button class="btn btn-light">Áp dụng</button></form><div class="coupon-list" id="coupon-list"></div>`}
                 <div class="summary-row"><span>Phí vận chuyển</span><span>${c.shipping_fee ? money(c.shipping_fee) : 'Miễn phí'}</span></div>
                 <div class="summary-row total"><span>Tổng cộng</span><span>${money(c.total)}</span></div>
                 <a href="${url('thanh_toan.php')}" class="btn btn-block mt-2">Tiến hành thanh toán ${icon('arrow')}</a>
-                <p class="muted text-center mt-2 mb-0" style="font-size:13px">Mã thử: PINKPAW10 · FREESHIP · GIAM50K</p>
             </aside>
         </div>`;
         if (c.coupon_error) toast(c.coupon_error, 'error');
+        loadCoupons($('#coupon-list'));
+    }
+
+    // Các mã đang dùng được, bấm "Dùng" để áp dụng ngay
+    async function loadCoupons(el) {
+        if (!el) return;
+        try {
+            const { data } = await API.get('/coupons');
+            el.innerHTML = data.map(m => `
+                <div class="coupon-item ${m.usable ? '' : 'off'}">
+                    <div><b>${esc(m.code)}</b> · giảm ${m.type === 'percent' ? m.value + '%' : money(m.value)}
+                        <div class="muted">${m.usable ? 'Bạn được giảm ' + money(m.discount) : 'Mua thêm ' + money(m.need_more) + ' để dùng'}</div></div>
+                    ${m.usable ? `<button type="button" class="btn btn-light btn-sm" data-use-coupon="${esc(m.code)}">Dùng</button>` : ''}
+                </div>`).join('');
+        } catch { el.remove(); } // không tải được danh sách thì vẫn nhập mã bằng tay được
     }
 
     async function run(promise) {
@@ -71,6 +85,8 @@
         const rm = e.target.closest('[data-remove]');
         if (rm) return run(API.del('/cart/items/' + rm.dataset.remove));
         if (e.target.closest('[data-clear-cart]') && confirm('Xoá toàn bộ giỏ hàng?')) return run(API.del('/cart'));
+        const use = e.target.closest('[data-use-coupon]');
+        if (use) return run(API.post('/cart/coupon', { code: use.dataset.useCoupon }));
         if (e.target.closest('[data-remove-coupon]')) return run(API.del('/cart/coupon'));
     });
     root.addEventListener('submit', (e) => {

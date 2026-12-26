@@ -10,6 +10,7 @@ include __DIR__ . '/_dau_trang.php';
         <label class="muted">Đến</label><input type="date" name="to" class="form-control">
         <button class="btn btn-light"><?= icon('search', 16) ?> Lọc</button>
         <button type="button" class="btn btn-outline btn-sm" id="clear">Xoá lọc</button>
+        <a class="btn btn-outline btn-sm" id="export" href="#">Xuất Excel (CSV)</a>
     </form>
     <p class="muted" id="summary"></p>
     <div class="table-wrap">
@@ -21,7 +22,7 @@ include __DIR__ . '/_dau_trang.php';
     <nav class="pagination" id="pages"></nav>
 </div>
 <script>
-    // GET /api/admin/orders?status=&q=&from=&to=&page=  ·  PATCH /api/admin/orders/{id}
+    // GET /api/admin/orders?status=&q=&from=&to=&page=  ·  GET /api/admin/orders/export  ·   PATCH /api/admin/orders/{id}
     document.addEventListener('DOMContentLoaded', () => {
         const form = document.getElementById('filter');
         const qp = new URLSearchParams(location.search);
@@ -30,7 +31,9 @@ include __DIR__ . '/_dau_trang.php';
 
         async function load() {
             const query = { status, ...formToObject(form), page };
-            history.replaceState(null, '', '?' + new URLSearchParams(Object.entries(query).filter(([k, v]) => v && k !== 'page')));
+            const filter = new URLSearchParams(Object.entries(query).filter(([k, v]) => v && k !== 'page'));
+            history.replaceState(null, '', '?' + filter);
+            $('#export').href = API.base + '/admin/orders/export?' + filter; // xuất đúng những đơn đang lọc
             try {
                 const { data } = await API.get('/admin/orders', query);
                 const all = Object.values(data.status_counts).reduce((a, b) => a + b, 0);

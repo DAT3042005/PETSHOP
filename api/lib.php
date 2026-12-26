@@ -97,15 +97,22 @@ function body(): array
     return $data;
 }
 
+/** Trường đơn chỉ nhận chuỗi/số/đúng-sai; gửi mảng hoặc chuỗi sai mã hoá -> 422 */
+function scalar_or_422(string $key, $v)
+{
+    if (!is_scalar($v) || (is_string($v) && !mb_check_encoding($v, 'UTF-8'))) validate([$key => "Trường $key không đúng kiểu dữ liệu."]);
+    return $v;
+}
+
 function in(string $key, $default = null)
 {
     $b = body();
-    return array_key_exists($key, $b) && $b[$key] !== null ? $b[$key] : $default;
+    return array_key_exists($key, $b) && $b[$key] !== null ? scalar_or_422($key, $b[$key]) : $default;
 }
 
 function qs(string $key, $default = null)
 {
-    return isset($_GET[$key]) && $_GET[$key] !== '' ? $_GET[$key] : $default;
+    return isset($_GET[$key]) && $_GET[$key] !== '' ? scalar_or_422($key, $_GET[$key]) : $default;
 }
 
 /** Ném lỗi 422 nếu có lỗi kiểm tra dữ liệu */
@@ -245,6 +252,20 @@ function cart_json(): array
 function paged(array $items, array $pg): array
 {
     return ['items' => $items, 'pagination' => ['page' => $pg['page'], 'pages' => $pg['pages'], 'per_page' => $pg['limit'], 'total' => $pg['total']]];
+}
+
+/** Chạy một nhóm lệnh trong giao dịch: lỗi ở đâu cũng hoàn tác toàn bộ */
+function api_transaction(callable $fn): void
+{
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $fn($pdo);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function find_or_404(string $sql, array $params, string $message = 'Không tìm thấy dữ liệu.'): array

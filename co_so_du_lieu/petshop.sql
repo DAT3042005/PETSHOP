@@ -8,7 +8,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 CREATE DATABASE IF NOT EXISTS pinkpaw_petshop CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE pinkpaw_petshop;
 
-DROP TABLE IF EXISTS order_items, orders, reviews, wishlist, coupons, contacts, products, brands, categories, users;
+DROP TABLE IF EXISTS order_status_history, order_items, orders, reviews, wishlist, coupons, contacts, products, brands, categories, users;
 
 CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -123,6 +123,17 @@ CREATE TABLE order_items (
   quantity INT NOT NULL,
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE order_status_history (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  old_status ENUM('pending','confirmed','shipping','completed','cancelled') DEFAULT NULL,
+  new_status ENUM('pending','confirmed','shipping','completed','cancelled') NOT NULL,
+  changed_by INT DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE contacts (
@@ -242,6 +253,20 @@ INSERT INTO order_items (order_id, product_id, product_name, image, price, quant
 (3, 29, 'Me-O pouch cá mòi & gà', 'anh_tai_len/san_pham/8850477017184.jpg', 15000, 5),
 (3, 30, 'Whiskas Junior pate cá ngừ', 'anh_tai_len/san_pham/8853301550048.jpg', 16000, 5),
 (4, 15, 'Pedigree Dentastix chăm sóc răng', 'anh_tai_len/san_pham/5998749108093.jpg', 259000, 1);
+
+INSERT INTO order_status_history (order_id, old_status, new_status, changed_by, created_at) VALUES
+(1, NULL, 'pending', 2, NOW() - INTERVAL 6 DAY),
+(1, 'pending', 'confirmed', 4, NOW() - INTERVAL 142 HOUR),
+(1, 'confirmed', 'shipping', 4, NOW() - INTERVAL 125 HOUR),
+(1, 'shipping', 'completed', 4, NOW() - INTERVAL 100 HOUR),
+(2, NULL, 'pending', 3, NOW() - INTERVAL 4 DAY),
+(2, 'pending', 'confirmed', 4, NOW() - INTERVAL 93 HOUR),
+(2, 'confirmed', 'shipping', 4, NOW() - INTERVAL 76 HOUR),
+(2, 'shipping', 'completed', 1, NOW() - INTERVAL 50 HOUR),
+(3, NULL, 'pending', 2, NOW() - INTERVAL 2 DAY),
+(3, 'pending', 'confirmed', 4, NOW() - INTERVAL 45 HOUR),
+(3, 'confirmed', 'shipping', 4, NOW() - INTERVAL 26 HOUR),
+(4, NULL, 'pending', 3, NOW() - INTERVAL 3 HOUR);
 
 INSERT INTO contacts (name, email, phone, message, created_at) VALUES
 ('Lê Thảo Vy', 'vy.le@example.com', '0933111222', 'Shop có bán thức ăn cho mèo bị sỏi thận không ạ? Mình cần tư vấn thêm.', NOW() - INTERVAL 1 DAY);
